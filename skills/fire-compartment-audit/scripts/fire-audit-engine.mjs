@@ -1008,7 +1008,7 @@ export function evaluateFireSnapshot(snapshot, rules) {
   if (formulaCfg.requireFormulaNoteInViews !== false && validAreas.length > 0) {
     const hasFormulaText = (snapshot.textNotes || []).some((tn) => {
       const t = String(tn.text || '');
-      return t.includes('計算式') || (t.includes('防火區劃') && t.includes('='));
+      return t.includes('計算式') || (t.includes('防火區劃') && t.includes('=')) || ((t.includes('×') || t.includes('÷')) && t.includes('='));
     });
     if (!hasFormulaText && !snapshot.hasRegulationFormulaLegendView) {
       addIssue({

@@ -804,7 +804,8 @@ namespace FireCompartmentQA.Engine
                     {
                         string t = tn.Text ?? "";
                         return t.IndexOf("計算式", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                               (t.IndexOf("防火區劃", StringComparison.OrdinalIgnoreCase) >= 0 && t.IndexOf("=", StringComparison.Ordinal) >= 0);
+                               (t.IndexOf("防火區劃", StringComparison.OrdinalIgnoreCase) >= 0 && t.IndexOf("=", StringComparison.Ordinal) >= 0) ||
+                               ((t.IndexOf('×') >= 0 || t.IndexOf('÷') >= 0) && t.IndexOf('=') >= 0);
                     });
                     if (!hasFormulaText && !snapshot.HasRegulationFormulaLegendView)
                     {

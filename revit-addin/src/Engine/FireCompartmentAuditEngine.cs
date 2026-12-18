@@ -581,7 +581,7 @@ namespace FireCompartmentQA.Engine
             return false;
         }
 
-        private static List<AreaBoundaryLoopSnapshot> ExtractAreaBoundaryLoops(Area area, SpatialElementBoundaryOptions opts)
+        internal static List<AreaBoundaryLoopSnapshot> ExtractAreaBoundaryLoops(Area area, SpatialElementBoundaryOptions opts)
         {
             List<AreaBoundaryLoopSnapshot> result = new List<AreaBoundaryLoopSnapshot>();
             if (area == null) return result;

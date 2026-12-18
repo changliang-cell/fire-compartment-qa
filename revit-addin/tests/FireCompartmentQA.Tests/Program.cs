@@ -276,6 +276,81 @@ namespace FireCompartmentQA.Tests
             List<string> regBlocks = FireAreaFormulaEngine.BuildRegulationAndFormulaViewBlocks(strictRes, strictRules, "permit_detailed");
             Assert(regBlocks.Count >= 3 && regBlocks[0].Contains("第83條") && regBlocks.All(b => !b.Contains('\u2026')), "Regulation/formula blocks check failed.");
 
+            // 3c. In-area formula annotation, parameter formatting, interior anchor & FC-08-NO-FORMULA clearance
+            string compactRectParam = FireAreaFormulaEngine.BuildCompactAreaFormulaParameterText(rectItem, strictRules);
+            Assert(compactRectParam == "10.20×8.40 = 85.68 m²", "Unexpected compact rect param text: " + compactRectParam);
+            string compactArcParam = FireAreaFormulaEngine.BuildCompactAreaFormulaParameterText(arcItem, strictRules);
+            Assert(compactArcParam == "實測 = 125.40 m²", "Unexpected compact fallback param text: " + compactArcParam);
+
+            string inAreaRectWithReg = FireAreaFormulaEngine.BuildInAreaCenterAnnotationText(rectItem, strictRules, true);
+            Assert(inAreaRectWithReg.Contains("1C_RECT") && inAreaRectWithReg.Contains("10.20×8.40 = 85.68 m²") &&
+                   inAreaRectWithReg.Contains("<= 1,500 m² OK!") && inAreaRectWithReg.Contains('\r') && !inAreaRectWithReg.Contains('\u2026'),
+                "In-area rect note with reg failed: " + inAreaRectWithReg);
+
+            string inAreaSpWithReg = FireAreaFormulaEngine.BuildInAreaCenterAnnotationText(spItem, sprinklerRules, true);
+            string inAreaSpNoReg = FireAreaFormulaEngine.BuildInAreaCenterAnnotationText(spItem, sprinklerRules, false);
+            Assert(inAreaSpWithReg.Contains("×(1-1/2)=1200.00 <= 1,500 OK!"), "In-area sprinkler reg line failed: " + inAreaSpWithReg);
+            Assert(!inAreaSpNoReg.Contains("×(1-1/2)") && inAreaSpNoReg.Contains("實測 = 2400.00 m²"), "In-area without reg line failed: " + inAreaSpNoReg);
+
+            AreaFormulaItem longMultiTerm = new AreaFormulaItem
+            {
+                Name = "1C_LONG",
+                ClassCode = "C",
+                IsDecomposed = true,
+                GeometricFormula = "25.50×18.40 + 6.00×4.20 + 5.10×3.20 - 3.00×2.00 = 504.72",
+                ModelAreaSqm = 504.72,
+                FormulaAreaSqm = 504.72
+            };
+            string wrappedNote = FireAreaFormulaEngine.BuildInAreaCenterAnnotationText(longMultiTerm, strictRules, false);
+            string[] wrappedLines = wrappedNote.Split('\r');
+            Assert(wrappedLines.Length >= 3 && wrappedLines[0] == "1C_LONG" && wrappedLines.Skip(1).All(ln => !ln.Contains('\u2026')),
+                "Long formula wrapping failed: " + wrappedNote);
+
+            double[] rectCenter = FireAreaFormulaEngine.ComputeBestInteriorAnchorMm(
+                new List<AreaBoundaryLoopSnapshot>
+                {
+                    new AreaBoundaryLoopSnapshot
+                    {
+                        PointsMm = new List<double[]> { new[] { 0.0, 0.0 }, new[] { 10200.0, 0.0 }, new[] { 10200.0, 8400.0 }, new[] { 0.0, 8400.0 } }
+                    }
+                }, 100.0, 100.0);
+            Assert(Math.Abs(rectCenter[0] - 5100.0) < 1.0 && Math.Abs(rectCenter[1] - 4200.0) < 1.0,
+                "Rectangle interior anchor expected (5100,4200), got (" + rectCenter[0] + "," + rectCenter[1] + ")");
+
+            double[] courtyardFallback = FireAreaFormulaEngine.ComputeBestInteriorAnchorMm(
+                new List<AreaBoundaryLoopSnapshot>
+                {
+                    new AreaBoundaryLoopSnapshot
+                    {
+                        PointsMm = new List<double[]> { new[] { 0.0, 0.0 }, new[] { 20000.0, 0.0 }, new[] { 20000.0, 15000.0 }, new[] { 0.0, 15000.0 } }
+                    },
+                    new AreaBoundaryLoopSnapshot
+                    {
+                        PointsMm = new List<double[]> { new[] { 6000.0, 4000.0 }, new[] { 14000.0, 4000.0 }, new[] { 14000.0, 11000.0 }, new[] { 6000.0, 11000.0 } }
+                    }
+                }, 2500.0, 2500.0);
+            Assert(Math.Abs(courtyardFallback[0] - 2500.0) < 1.0 && Math.Abs(courtyardFallback[1] - 2500.0) < 1.0,
+                "Courtyard hole anchor should fall back to LocationPoint (2500,2500).");
+
+            FireModelSnapshot inAreaFormulaSnap = new FireModelSnapshot
+            {
+                DocumentTitle = "InAreaFormulaTest",
+                FireSchemeFound = true,
+                FireSchemeName = "防火區劃面積",
+                Areas = new List<FireAreaSnapshot>
+                {
+                    new FireAreaSnapshot { ElementId = 601, Name = "1C_RECT", Level = "1F", Building = "主棟", CompartmentType = "一小時防火時效", AreaSqm = 85.68, IsPlaced = true, ViewId = 10 }
+                },
+                TextNotes = new List<FireTextNoteSnapshot>
+                {
+                    new FireTextNoteSnapshot { ElementId = 7001, Level = "1F", Text = inAreaRectWithReg, ViewId = 10 }
+                },
+                HasRegulationFormulaLegendView = false
+            };
+            FireAuditResult inAreaEval = FireRuleEvaluator.Evaluate(inAreaFormulaSnap, strictRules, 1);
+            Assert(!inAreaEval.Issues.Any(i => i.Code == "FC-08-NO-FORMULA"),
+                "In-area formula TextNote with × and = must satisfy FC-08-NO-FORMULA.");
+
             // 4. HTML & XLSX export checks
             string tmpDir = Path.Combine(Path.GetTempPath(), "fire_qa_test_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(tmpDir);

@@ -114,11 +114,11 @@ namespace FireCompartmentQA.UI
                 BoxMissingSchemeHint.Visibility = Visibility.Visible;
             }
 
-            int boundCnt = (_state.TypeParamBound ? 1 : 0) + (_state.BuildingParamBound ? 1 : 0) + (_state.ShaftParamBound ? 1 : 0);
-            TxtParamStatus.Text = boundCnt == 3
-                ? "已全部綁定 (3/3)"
-                : ("已綁定 " + boundCnt + "/3 項（將自動補齊）");
-            TxtParamStatus.Foreground = boundCnt == 3 ? GreenBrush() : AmberBrush();
+            int boundCnt = (_state.TypeParamBound ? 1 : 0) + (_state.BuildingParamBound ? 1 : 0) + (_state.ShaftParamBound ? 1 : 0) + (_state.FormulaParamBound ? 1 : 0);
+            TxtParamStatus.Text = boundCnt == 4
+                ? "已全部綁定 (4/4)"
+                : ("已綁定 " + boundCnt + "/4 項（將自動補齊）");
+            TxtParamStatus.Foreground = boundCnt == 4 ? GreenBrush() : AmberBrush();
 
             TxtScheduleStatus.Text = _state.ScheduleExists
                 ? "已存在（" + _state.ExistingScheduleName + "）"
@@ -217,6 +217,9 @@ namespace FireCompartmentQA.UI
                 OverwriteLegendContent = ChkOverwriteLegend.IsChecked == true,
                 CreateRegulationFormulaView = ChkCreateRegulationView.IsChecked == true,
                 WriteFloorFormulaTextNotes = ChkWriteFloorFormulas.IsChecked == true,
+                WriteAreaFormulaParameter = ChkWriteAreaParam.IsChecked == true,
+                PlaceInAreaFormulaNotes = ChkPlaceInAreaNotes.IsChecked == true,
+                IncludeRegulatoryInAreaNote = ChkIncludeRegInArea.IsChecked == true,
                 FormulaStyle = formulaStyle,
                 SharedParamsFilePath = _state != null ? _state.SharedParamsFilePath : "",
                 RulesFilePath = selRule != null ? selRule.FilePath : "",

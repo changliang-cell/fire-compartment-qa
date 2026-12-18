@@ -87,6 +87,19 @@ namespace FireCompartmentQA
             };
             setupPanel.AddItem(setupBtnData);
 
+            PushButtonData writeFormulasBtnData = new PushButtonData(
+                "FireCompartmentQA_WriteDrawingFormulas",
+                "圖面寫入\n面積計算式",
+                assemblyPath,
+                "FireCompartmentQA.Commands.WriteDrawingFormulasCommand")
+            {
+                ToolTip = "於防火區劃平面與總表視圖一鍵寫入單區內部計算式、Area 計算式共用參數與各層合計計算式（單一 Transaction，可 Ctrl+Z）",
+                LongDescription = "擷取各防火區劃之幾何邊界（中心線），於區塊內部中心標註簡明長×寬／三角／梯形／正交拆解／內環扣除算式（自動閃避 AreaTag），並可同步寫入 Area 共用參數「防火區劃計算式」、各層平面本層合計 TextNote 及「防火區劃法規與計算式檢討」總表視圖。",
+                LargeImage = IconFactory.CreateFormulaAnnotateIcon(32),
+                Image = IconFactory.CreateFormulaAnnotateIcon(16)
+            };
+            setupPanel.AddItem(writeFormulasBtnData);
+
             application.ControlledApplication.DocumentClosing += OnDocumentClosing;
             return Result.Succeeded;
         }

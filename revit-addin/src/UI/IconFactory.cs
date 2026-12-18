@@ -158,5 +158,59 @@ namespace FireCompartmentQA.UI
             bmp.Freeze();
             return bmp;
         }
+
+        public static BitmapSource CreateFormulaAnnotateIcon(int size)
+        {
+            DrawingVisual dv = new DrawingVisual();
+            using (DrawingContext dc = dv.RenderOpen())
+            {
+                double s = size;
+                Brush blueprintBg = new SolidColorBrush(Color.FromRgb(239, 246, 255));
+                Brush navy = new SolidColorBrush(Color.FromRgb(30, 58, 138));
+                Brush accentBlue = new SolidColorBrush(Color.FromRgb(2, 132, 199));
+                Brush dimStroke = new SolidColorBrush(Color.FromRgb(71, 85, 105));
+
+                // Polygon floor-plan blueprint shape
+                StreamGeometry poly = new StreamGeometry();
+                using (StreamGeometryContext ctx = poly.Open())
+                {
+                    ctx.BeginFigure(new Point(s * 0.14, s * 0.16), true, true);
+                    ctx.LineTo(new Point(s * 0.84, s * 0.16), true, false);
+                    ctx.LineTo(new Point(s * 0.84, s * 0.56), true, false);
+                    ctx.LineTo(new Point(s * 0.54, s * 0.56), true, false);
+                    ctx.LineTo(new Point(s * 0.54, s * 0.82), true, false);
+                    ctx.LineTo(new Point(s * 0.14, s * 0.82), true, false);
+                }
+                poly.Freeze();
+                dc.DrawGeometry(blueprintBg, new Pen(navy, Math.Max(1.1, s * 0.06)), poly);
+
+                // Dimension / formula lines inside polygon
+                Pen innerPen = new Pen(dimStroke, Math.Max(1.0, s * 0.055))
+                {
+                    StartLineCap = PenLineCap.Round,
+                    EndLineCap = PenLineCap.Round
+                };
+                dc.DrawLine(innerPen, new Point(s * 0.24, s * 0.34), new Point(s * 0.66, s * 0.34));
+                dc.DrawLine(innerPen, new Point(s * 0.24, s * 0.50), new Point(s * 0.48, s * 0.50));
+
+                // Blue "=" badge at bottom-right
+                Point center = new Point(s * 0.72, s * 0.72);
+                double r = s * 0.23;
+                dc.DrawEllipse(accentBlue, new Pen(Brushes.White, Math.Max(1.0, s * 0.06)), center, r, r);
+
+                Pen eqPen = new Pen(Brushes.White, Math.Max(1.2, s * 0.085))
+                {
+                    StartLineCap = PenLineCap.Round,
+                    EndLineCap = PenLineCap.Round
+                };
+                dc.DrawLine(eqPen, new Point(center.X - r * 0.44, center.Y - r * 0.22), new Point(center.X + r * 0.44, center.Y - r * 0.22));
+                dc.DrawLine(eqPen, new Point(center.X - r * 0.44, center.Y + r * 0.22), new Point(center.X + r * 0.44, center.Y + r * 0.22));
+            }
+
+            RenderTargetBitmap bmp = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+            bmp.Render(dv);
+            bmp.Freeze();
+            return bmp;
+        }
     }
 }

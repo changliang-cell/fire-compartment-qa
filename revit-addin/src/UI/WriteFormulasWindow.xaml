@@ -1,0 +1,103 @@
+<Window x:Class="FireCompartmentQA.UI.WriteFormulasWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="圖面寫入防火區劃面積計算式"
+        Width="800" Height="650"
+        MinWidth="680" MinHeight="540"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResize"
+        Background="#F8FAFC"
+        FontFamily="Microsoft JhengHei, Segoe UI">
+  <Grid Margin="16">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <!-- Header -->
+    <Border Grid.Row="0" Background="#0F172A" CornerRadius="10" Padding="16,11" Margin="0,0,0,10">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <StackPanel Grid.Column="0">
+          <TextBlock Text="圖面寫入防火區劃面積計算式（單區標註 × 共用參數 × 各層合計 × 總表）" Foreground="White" FontSize="15" FontWeight="Bold"/>
+          <TextBlock x:Name="TxtModelInfo" Text="模型：-" Foreground="#CBD5E1" FontSize="12" Margin="0,3,0,0"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock Text="法規基準：" Foreground="#CBD5E1" VerticalAlignment="Center" FontSize="12" Margin="0,0,6,0"/>
+          <ComboBox x:Name="CboRules" Width="230" Height="27" DisplayMemberPath="DisplayName" SelectedValuePath="FilePath" Margin="0,0,6,0"/>
+          <Button Content="瀏覽..." Click="BtnBrowseRule_Click" Height="27" Padding="10,0" Background="#334155" Foreground="White" BorderThickness="0" Cursor="Hand"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Scope & Preflight Status -->
+    <Border Grid.Row="1" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,10">
+      <StackPanel>
+        <TextBlock Text="一、目前視圖與模型偵測" FontWeight="Bold" FontSize="13" Foreground="#0F172A" Margin="0,0,0,6"/>
+        <TextBlock x:Name="TxtSchemeSummary" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,6"/>
+        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+          <TextBlock Text="寫入視圖範圍：" Foreground="#475569" FontSize="12" VerticalAlignment="Center" Margin="0,0,12,0"/>
+          <RadioButton x:Name="RadioScopeAll" GroupName="FormulaViewScope" IsChecked="True" VerticalAlignment="Center" Margin="0,0,18,0"
+                       Content="所有防火區劃平面視圖"/>
+          <RadioButton x:Name="RadioScopeActive" GroupName="FormulaViewScope" VerticalAlignment="Center"
+                       Content="僅目前作用中視圖"/>
+        </StackPanel>
+        <Border x:Name="BoxNoScheme" Visibility="Collapsed" Background="#FEF3C7" BorderBrush="#F59E0B" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,8,0,0">
+          <TextBlock TextWrapping="Wrap" Foreground="#92400E" FontSize="11.5"
+                     Text="提醒：找不到「防火區劃面積」AreaScheme，請先確認模型已建立防火區劃面積方案並放置封閉 Area 後再執行。"/>
+        </Border>
+      </StackPanel>
+    </Border>
+
+    <!-- Formula Options -->
+    <Border Grid.Row="2" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,10">
+      <StackPanel>
+        <TextBlock Text="二、選擇要同步寫入圖面與模型的計算式項目（不會更動既有樣板或配色）" FontWeight="Bold" FontSize="13" Foreground="#0F172A" Margin="0,0,0,8"/>
+
+        <CheckBox x:Name="ChkInAreaNotes" IsChecked="True" Margin="0,0,0,4"
+                  Content="1. 於各火區區塊內部中心標註單區幾何計算式（TextNote，依質心自動閃避 AreaTag，再執行即原地更新）"/>
+        <CheckBox x:Name="ChkIncludeRegLine" IsChecked="True" Margin="22,0,0,7"
+                  Content="單區計算式附帶法規／自動滅火折半判定（例如 ×(1-1/2)&lt;=1,500 OK! 或 §83 / §79-1）"/>
+
+        <CheckBox x:Name="ChkWriteAreaParam" IsChecked="True" Margin="0,0,0,7"
+                  Content="2. 同步寫入 Area 共用參數「防火區劃計算式」（可供 AreaTag 標籤與明細表自動帶出；若未綁定將自動補綁）"/>
+
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,7">
+          <CheckBox x:Name="ChkFloorNotes" IsChecked="True" VerticalAlignment="Center"
+                    Content="3. 於各層平面視圖寫入／更新本層合計計算式（TextNote），格式："/>
+          <ComboBox x:Name="CboStyle" Width="265" Height="24" Margin="6,0,0,0" SelectedIndex="0">
+            <ComboBoxItem Content="建照詳列計算式（長×寬＋撒水折半＋總式）" Tag="permit_detailed"/>
+            <ComboBoxItem Content="舊案 A0-08 精簡摘要式（區間＋合計計算式）" Tag="a008_compact"/>
+          </ComboBox>
+        </StackPanel>
+
+        <CheckBox x:Name="ChkRegView" IsChecked="True" Margin="0,0,0,2"
+                  Content="4. 建立／更新「防火區劃法規與計算式檢討」多欄總表視圖（法條全文＋豎道展開計算式＋各層總式）"/>
+      </StackPanel>
+    </Border>
+
+    <TextBlock Grid.Row="3" Text="三、執行日誌" FontWeight="Bold" FontSize="13" Foreground="#0F172A" Margin="0,0,0,5"/>
+
+    <TextBox Grid.Row="4" x:Name="TxtLogs" IsReadOnly="True" AcceptsReturn="True"
+             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+             FontFamily="Consolas, Microsoft JhengHei" FontSize="12" Padding="8"
+             BorderBrush="#CBD5E1" Background="White"/>
+
+    <DockPanel Grid.Row="5" Margin="0,10,0,0">
+      <TextBlock Text="所有寫入集中於單一 Transaction，完成後可隨時以 Ctrl+Z (Undo) 復原。" VerticalAlignment="Center" Foreground="#64748B" FontSize="11"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" DockPanel.Dock="Right">
+        <Button Content="關閉" Click="BtnClose_Click" Width="90" Height="34" Margin="0,0,8,0"
+                Background="#E2E8F0" Foreground="#0F172A" BorderThickness="0" Cursor="Hand"/>
+        <Button x:Name="BtnExecute" Content="✓ 確認寫入圖面計算式" Click="BtnExecute_Click"
+                Padding="16,0" Height="34" Background="#0284C7" Foreground="White" FontWeight="Bold" BorderThickness="0" Cursor="Hand"/>
+      </StackPanel>
+    </DockPanel>
+  </Grid>
+</Window>

@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="防火區劃標準底盤與建照計算式建置精靈（確認後寫入）"
-        Width="860" Height="760"
-        MinWidth="740" MinHeight="620"
+        Width="860" Height="790"
+        MinWidth="740" MinHeight="640"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResize"
         Background="#F8FAFC"
@@ -62,7 +62,7 @@
           <TextBlock Grid.Row="0" Grid.Column="2" Text="5. 面積平面視圖：" Foreground="#475569" VerticalAlignment="Center" FontSize="12"/>
           <TextBlock x:Name="TxtAreaPlansStatus" Grid.Row="0" Grid.Column="3" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="12"/>
 
-          <TextBlock Grid.Row="1" Grid.Column="0" Text="2. 三項標準共用參數：" Foreground="#475569" VerticalAlignment="Center" FontSize="12"/>
+          <TextBlock Grid.Row="1" Grid.Column="0" Text="2. 四項標準共用參數：" Foreground="#475569" VerticalAlignment="Center" FontSize="12"/>
           <TextBlock x:Name="TxtParamStatus" Grid.Row="1" Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="12"/>
 
           <TextBlock Grid.Row="1" Grid.Column="2" Text="6. 視圖樣板 / 精簡標籤：" Foreground="#475569" VerticalAlignment="Center" FontSize="12"/>
@@ -92,13 +92,13 @@
     </Border>
 
     <!-- Options -->
-    <Border Grid.Row="2" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,10" MaxHeight="275">
+    <Border Grid.Row="2" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,10" MaxHeight="310">
       <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel>
           <TextBlock Text="二、勾選欲寫入之標準底盤與建照計算式項目（將於單一 Transaction 內完成）" FontWeight="Bold" FontSize="13" Foreground="#0F172A" Margin="0,0,0,7"/>
 
           <CheckBox x:Name="ChkBindParams" IsChecked="True" Margin="0,0,0,5"
-                    Content="1. 綁定 3 項標準共用參數至 Areas（防火區劃類型、防火區劃棟別、豎道群組編號）"/>
+                    Content="1. 綁定 4 項標準共用參數至 Areas（防火區劃類型、防火區劃棟別、豎道群組編號、防火區劃計算式）"/>
 
           <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
             <CheckBox x:Name="ChkCreateAreaPlans" IsChecked="True" VerticalAlignment="Center"
@@ -155,13 +155,23 @@
           <CheckBox x:Name="ChkCreateRegulationView" IsChecked="True" Margin="0,0,0,5"
                     Content="8. 建立／更新「防火區劃法規與計算式檢討」視圖（§79/§79-1/§79-2/§79-3/§83/§85/§86/§242＋豎道跨層展開計算式＋各層總式）"/>
 
-          <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
             <CheckBox x:Name="ChkWriteFloorFormulas" IsChecked="True" VerticalAlignment="Center"
-                      Content="9. 自動產生／原地更新各層平面計算式與檢討文字（TextNote），格式："/>
+                      Content="9. 自動產生／原地更新各層平面合計計算式文字（TextNote），格式："/>
             <ComboBox x:Name="CboFormulaStyle" Width="270" Height="24" Margin="6,0,0,0" SelectedIndex="0">
               <ComboBoxItem Content="建照詳列計算式（長×寬＋撒水折半＋逐層展開）" Tag="permit_detailed"/>
               <ComboBoxItem Content="舊案 A0-08 精簡摘要式（區間＋合計計算式）" Tag="a008_compact"/>
             </ComboBox>
+          </StackPanel>
+
+          <CheckBox x:Name="ChkWriteAreaParam" IsChecked="True" Margin="0,0,0,4"
+                    Content="10. 同步寫入 Area 共用參數「防火區劃計算式」（供 AreaTag 與明細表自動帶出單區幾何算式）"/>
+
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+            <CheckBox x:Name="ChkPlaceInAreaNotes" IsChecked="True" VerticalAlignment="Center"
+                      Content="11. 於各火區區塊內部中心標註單區幾何計算式（TextNote，自動閃避標籤）"/>
+            <CheckBox x:Name="ChkIncludeRegInArea" IsChecked="True" VerticalAlignment="Center" Margin="14,0,0,0"
+                      Content="附帶法規／折半判定"/>
           </StackPanel>
         </StackPanel>
       </ScrollViewer>

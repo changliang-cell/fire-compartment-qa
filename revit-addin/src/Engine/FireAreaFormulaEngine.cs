@@ -976,5 +976,214 @@ namespace FireCompartmentQA.Engine
 
             return sb.ToString();
         }
+
+        public static string BuildCompactAreaFormulaParameterText(AreaFormulaItem item, FireCompartmentRules rules)
+        {
+            if (item == null) return "";
+            FormulaStandardsConfig cfg = rules != null && rules.FormulaStandards != null
+                ? rules.FormulaStandards
+                : new FormulaStandardsConfig();
+            int dec = Math.Max(0, Math.Min(6, cfg.Decimals));
+            string unit = string.IsNullOrWhiteSpace(cfg.AreaUnitLabel) ? "m²" : cfg.AreaUnitLabel;
+
+            if (item.IsDecomposed && !string.IsNullOrWhiteSpace(item.GeometricFormula))
+            {
+                return item.GeometricFormula + " " + unit;
+            }
+            return "實測 = " + Fmt(item.ModelAreaSqm, dec) + " " + unit;
+        }
+
+        public static string BuildInAreaCenterAnnotationText(AreaFormulaItem item, FireCompartmentRules rules, bool includeRegulatoryLine)
+        {
+            if (item == null) return "";
+            FormulaStandardsConfig cfg = rules != null && rules.FormulaStandards != null
+                ? rules.FormulaStandards
+                : new FormulaStandardsConfig();
+            int dec = Math.Max(0, Math.Min(6, cfg.Decimals));
+            string unit = string.IsNullOrWhiteSpace(cfg.AreaUnitLabel) ? "m²" : cfg.AreaUnitLabel;
+
+            List<string> lines = new List<string>
+            {
+                string.IsNullOrWhiteSpace(item.Name) ? "(未命名)" : item.Name.Trim()
+            };
+
+            string compact = BuildCompactAreaFormulaParameterText(item, rules);
+            if ((compact.Contains(" + ") || compact.Contains(" - ")) && compact.Length > 34)
+            {
+                List<string> parts = new List<string>();
+                int start = 0;
+                while (start < compact.Length)
+                {
+                    int nextPlus = compact.IndexOf(" + ", start, StringComparison.Ordinal);
+                    int nextMinus = compact.IndexOf(" - ", start, StringComparison.Ordinal);
+                    int next = -1;
+                    if (nextPlus >= 0 && nextMinus >= 0) next = Math.Min(nextPlus, nextMinus);
+                    else if (nextPlus >= 0) next = nextPlus;
+                    else if (nextMinus >= 0) next = nextMinus;
+
+                    if (next < 0)
+                    {
+                        parts.Add(compact.Substring(start));
+                        break;
+                    }
+                    parts.Add(compact.Substring(start, next - start));
+                    start = next + 1; // Keep "+ " or "- " prefix on continuation part
+                }
+
+                string cur = parts.Count > 0 ? parts[0] : compact;
+                for (int i = 1; i < parts.Count; i++)
+                {
+                    if (cur.Length + 1 + parts[i].Length > 32)
+                    {
+                        lines.Add(cur);
+                        cur = parts[i];
+                    }
+                    else
+                    {
+                        cur += " " + parts[i];
+                    }
+                }
+                if (!string.IsNullOrWhiteSpace(cur))
+                {
+                    lines.Add(cur);
+                }
+            }
+            else
+            {
+                lines.Add(compact);
+            }
+
+            if (includeRegulatoryLine)
+            {
+                if (item.ClassCode == "C")
+                {
+                    double mult = rules != null && rules.SprinklerMultiplier > 0 ? rules.SprinklerMultiplier : 2.0;
+                    if (!string.IsNullOrEmpty(item.CodeArticle) && item.CodeArticle.IndexOf("§83", StringComparison.Ordinal) >= 0)
+                    {
+                        HighRiseRulesConfig hr = rules != null && rules.HighRiseRules != null ? rules.HighRiseRules : new HighRiseRulesConfig();
+                        double hrEff = rules != null ? rules.GetEffectiveHighRiseLimitSqm(out _) : 500.0;
+                        bool hrSp = hr.SprinklerDoubling;
+                        double hrBase = hrSp ? hrEff / mult : hrEff;
+                        bool ok = item.ModelAreaSqm <= hrEff;
+                        if (hrSp)
+                        {
+                            double disc = RoundHalfUp(item.ModelAreaSqm / mult, dec);
+                            lines.Add("×(1-1/2)=" + Fmt(disc, dec) + (ok ? " <= " : " > ") + FmtComma(hrBase, 0) + " (§83) " + (ok ? "OK!" : "NG!"));
+                        }
+                        else
+                        {
+                            lines.Add((ok ? "<= " : "> ") + FmtComma(hrEff, 0) + " " + unit + " (§83) " + (ok ? "OK!" : "NG!"));
+                        }
+                    }
+                    else
+                    {
+                        bool sp = rules != null && rules.SprinklerDoublingEnabled;
+                        double baseLim = rules != null && rules.GeneralLimitSqm > 0 ? rules.GeneralLimitSqm : 1500.0;
+                        double effLim = rules != null ? rules.GetEffectiveGeneralLimitSqm() : 1500.0;
+                        bool ok = item.ModelAreaSqm <= effLim;
+                        if (sp)
+                        {
+                            double disc = RoundHalfUp(item.ModelAreaSqm / mult, dec);
+                            lines.Add("×(1-1/2)=" + Fmt(disc, dec) + (ok ? " <= " : " > ") + FmtComma(baseLim, 0) + (ok ? " OK!" : " NG!"));
+                        }
+                        else
+                        {
+                            lines.Add((ok ? "<= " : "> ") + FmtComma(effLim, 0) + " " + unit + (ok ? " OK!" : " NG!"));
+                        }
+                    }
+                }
+                else if (item.ClassCode == "A")
+                {
+                    lines.Add("§79-1 自成區劃 OK!");
+                }
+                else if (item.ClassCode == "B")
+                {
+                    lines.Add("§79-2 豎道");
+                }
+            }
+
+            return string.Join("\r", lines).Replace('\u2026', '.');
+        }
+
+        public static bool IsPointInPolygon(double x, double y, List<double[]> pts)
+        {
+            if (pts == null || pts.Count < 3) return false;
+            bool inside = false;
+            for (int i = 0, j = pts.Count - 1; i < pts.Count; j = i++)
+            {
+                double xi = pts[i][0], yi = pts[i][1];
+                double xj = pts[j][0], yj = pts[j][1];
+                double dy = yj - yi;
+                if (Math.Abs(dy) < 1e-12) continue;
+                bool intersect = ((yi > y) != (yj > y)) &&
+                                 (x < (xj - xi) * (y - yi) / dy + xi);
+                if (intersect) inside = !inside;
+            }
+            return inside;
+        }
+
+        public static double[] ComputeBestInteriorAnchorMm(List<AreaBoundaryLoopSnapshot> loops, double fallbackXmm, double fallbackYmm)
+        {
+            if (loops == null || loops.Count == 0)
+            {
+                return new[] { fallbackXmm, fallbackYmm };
+            }
+
+            List<List<double[]>> pointSets = loops
+                .Select(l => l != null && l.PointsMm != null ? l.PointsMm : new List<double[]>())
+                .ToList();
+            if (pointSets.Count == 0)
+            {
+                return new[] { fallbackXmm, fallbackYmm };
+            }
+
+            int outerIdx = SelectOuterLoopIndex(pointSets);
+            List<double[]> outerPts = SimplifyPolygon(pointSets[outerIdx], 1.0, 1.0);
+            if (outerPts.Count < 3)
+            {
+                return new[] { fallbackXmm, fallbackYmm };
+            }
+
+            double a2 = 0.0;
+            double cxNum = 0.0;
+            double cyNum = 0.0;
+            for (int i = 0; i < outerPts.Count; i++)
+            {
+                double[] p0 = outerPts[i];
+                double[] p1 = outerPts[(i + 1) % outerPts.Count];
+                double cross = p0[0] * p1[1] - p1[0] * p0[1];
+                a2 += cross;
+                cxNum += (p0[0] + p1[0]) * cross;
+                cyNum += (p0[1] + p1[1]) * cross;
+            }
+
+            double cx, cy;
+            if (Math.Abs(a2) > 1e-6)
+            {
+                cx = cxNum / (3.0 * a2);
+                cy = cyNum / (3.0 * a2);
+            }
+            else
+            {
+                cx = outerPts.Average(p => p[0]);
+                cy = outerPts.Average(p => p[1]);
+            }
+
+            if (!IsPointInPolygon(cx, cy, outerPts))
+            {
+                return new[] { fallbackXmm, fallbackYmm };
+            }
+
+            for (int i = 0; i < pointSets.Count; i++)
+            {
+                if (i == outerIdx) continue;
+                if (pointSets[i].Count >= 3 && IsPointInPolygon(cx, cy, pointSets[i]))
+                {
+                    return new[] { fallbackXmm, fallbackYmm };
+                }
+            }
+
+            return new[] { cx, cy };
+        }
     }
 }

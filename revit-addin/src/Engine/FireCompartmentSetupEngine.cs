@@ -137,6 +137,7 @@ namespace FireCompartmentQA.Engine
                 TypeParamBound = IsParamBoundToCategory(doc, "防火區劃類型", areasCat, out _, out _),
                 BuildingParamBound = IsParamBoundToCategory(doc, "防火區劃棟別", areasCat, out _, out _),
                 ShaftParamBound = IsParamBoundToCategory(doc, "豎道群組編號", areasCat, out _, out _),
+                FormulaParamBound = IsParamBoundToCategory(doc, "防火區劃計算式", areasCat, out _, out _),
                 ViewTemplateExists = existingTemplate != null,
                 ExistingViewTemplateName = existingTemplate != null ? existingTemplate.Name : "",
                 CompactAreaTagExists = compactTag != null,
@@ -204,6 +205,13 @@ namespace FireCompartmentQA.Engine
                     .WhereElementIsNotElementType()
                     .OfType<Area>()
                     .Count(a => a.AreaScheme != null && a.AreaScheme.Id == fireScheme.Id && a.Location != null && a.Area > 0.0);
+
+                if (doc.ActiveView is ViewPlan activeVp && !activeVp.IsTemplate && activeVp.ViewType == ViewType.AreaPlan &&
+                    activeVp.AreaScheme != null && activeVp.AreaScheme.Id == fireScheme.Id)
+                {
+                    state.ActiveFirePlanViewId = activeVp.Id.GetIdVal();
+                    state.ActiveFirePlanViewName = activeVp.Name ?? "";
+                }
             }
             else
             {
@@ -254,6 +262,14 @@ namespace FireCompartmentQA.Engine
                     tx.Start();
 
                     if (opts.BindSharedParameters)
+                    {
+                        BindSharedParametersStep(doc, areasCat, opts.SharedParamsFilePath, res.Logs);
+                        doc.Regenerate();
+                    }
+                    else if (opts.WriteAreaFormulaParameter &&
+                             !IsParamBoundToCategory(doc, "防火區劃計算式", areasCat, out _, out _) &&
+                             !string.IsNullOrWhiteSpace(opts.SharedParamsFilePath) &&
+                             File.Exists(opts.SharedParamsFilePath))
                     {
                         BindSharedParametersStep(doc, areasCat, opts.SharedParamsFilePath, res.Logs);
                         doc.Regenerate();
@@ -320,7 +336,7 @@ namespace FireCompartmentQA.Engine
                         CreatePureLegendViewStep(doc, rules, opts.OverwriteLegendContent, res.Logs);
                     }
 
-                    if (opts.CreateRegulationFormulaView || opts.WriteFloorFormulaTextNotes)
+                    if (opts.CreateRegulationFormulaView || opts.WriteFloorFormulaTextNotes || opts.WriteAreaFormulaParameter || opts.PlaceInAreaFormulaNotes)
                     {
                         if (fireScheme == null)
                         {
@@ -345,9 +361,19 @@ namespace FireCompartmentQA.Engine
                                 CreateRegulationFormulaViewStep(doc, liveAudit, rules, style, res.Logs);
                             }
 
+                            if (opts.WriteAreaFormulaParameter)
+                            {
+                                WriteAreaFormulaParameterStep(doc, fireScheme, liveAudit, rules, res.Logs);
+                            }
+
+                            if (opts.PlaceInAreaFormulaNotes)
+                            {
+                                PlaceInAreaFormulaNotesStep(doc, fireScheme, liveAudit, rules, opts, res.Logs);
+                            }
+
                             if (opts.WriteFloorFormulaTextNotes)
                             {
-                                WriteFloorFormulaTextNotesStep(doc, fireScheme, liveAudit, rules, style, res.Logs);
+                                WriteFloorFormulaTextNotesStep(doc, fireScheme, liveAudit, rules, style, opts.TargetViewId, res.Logs);
                             }
                         }
                     }
@@ -438,7 +464,7 @@ namespace FireCompartmentQA.Engine
 
                 if (boundCount == 0)
                 {
-                    logs.Add("[INFO] 3 項標準共用參數皆已就緒。");
+                    logs.Add("[INFO] 4 項標準共用參數皆已就緒。");
                 }
             }
             finally
@@ -613,6 +639,7 @@ namespace FireCompartmentQA.Engine
             TryAddField("number", false, "編號", "Number");
             TryAddField("name", false, "名稱", "Name");
             TryAddField("area", true, "面積", "Area");
+            TryAddField("formula", false, "防火區劃計算式");
             TryAddField("shaft", false, "豎道群組編號");
             TryAddField("comments", false, "備註", "Comments");
 
@@ -1224,12 +1251,297 @@ namespace FireCompartmentQA.Engine
             logs.Add("[CREATE] 已於「" + viewName + "」寫入 " + blocks.Count + " 欄法規檢討（§79/§79-1/§79-2/§79-3/§83/§85/§86/§242）與詳列計算式。");
         }
 
+        private static void WriteAreaFormulaParameterStep(
+            Document doc,
+            AreaScheme fireScheme,
+            FireAuditResult liveAudit,
+            FireCompartmentRules rules,
+            List<string> logs)
+        {
+            if (liveAudit == null || liveAudit.FormulaItems == null || liveAudit.FormulaItems.Count == 0)
+            {
+                logs.Add("[INFO] 目前尚無已封閉之防火區劃 Area，略過寫入「防火區劃計算式」參數。");
+                return;
+            }
+
+            Dictionary<long, AreaFormulaItem> formulaById = new Dictionary<long, AreaFormulaItem>();
+            foreach (AreaFormulaItem fi in liveAudit.FormulaItems)
+            {
+                if (fi.ElementId > 0) formulaById[fi.ElementId] = fi;
+            }
+
+            List<Area> placedAreas = new FilteredElementCollector(doc)
+                .OfCategory(BuiltInCategory.OST_Areas)
+                .WhereElementIsNotElementType()
+                .OfType<Area>()
+                .Where(a => a.AreaScheme != null && a.AreaScheme.Id == fireScheme.Id && a.Location != null && a.Area > 0.0)
+                .ToList();
+
+            int updated = 0;
+            int unchanged = 0;
+            int missingParam = 0;
+
+            foreach (Area a in placedAreas)
+            {
+                if (!formulaById.TryGetValue(a.Id.GetIdVal(), out AreaFormulaItem fi)) continue;
+                Parameter p = a.LookupParameter("防火區劃計算式");
+                if (p == null)
+                {
+                    missingParam++;
+                    continue;
+                }
+                if (p.IsReadOnly || p.StorageType != StorageType.String) continue;
+
+                string nextVal = FireAreaFormulaEngine.BuildCompactAreaFormulaParameterText(fi, rules);
+                string curVal = p.AsString() ?? "";
+                if (string.Equals(curVal, nextVal, StringComparison.Ordinal))
+                {
+                    unchanged++;
+                }
+                else
+                {
+                    p.Set(nextVal);
+                    updated++;
+                }
+            }
+
+            if (missingParam > 0 && updated == 0 && unchanged == 0)
+            {
+                logs.Add("[WARN] " + missingParam + " 筆 Area 找不到共用參數「防火區劃計算式」，請先執行共用參數綁定。");
+            }
+            else
+            {
+                logs.Add("[OK] 已同步寫入 Area 共用參數「防火區劃計算式」：更新 " + updated + " 區、已最新 " + unchanged + " 區" +
+                         (missingParam > 0 ? ("（另有 " + missingParam + " 區缺參數）") : "") + "。");
+            }
+        }
+
+        private static void PlaceInAreaFormulaNotesStep(
+            Document doc,
+            AreaScheme fireScheme,
+            FireAuditResult liveAudit,
+            FireCompartmentRules rules,
+            SetupExecutionOptions opts,
+            List<string> logs)
+        {
+            if (liveAudit == null || liveAudit.FormulaItems == null || liveAudit.FormulaItems.Count == 0)
+            {
+                logs.Add("[INFO] 目前尚無已封閉之防火區劃 Area，略過各火區區塊內計算式標註。");
+                return;
+            }
+
+            TextNoteType txtType = ResolvePreferredTextNoteType(doc, 2.0);
+            if (txtType == null)
+            {
+                logs.Add("[WARN] 找不到可用 TextNoteType，無法於各火區內部寫入計算式文字。");
+                return;
+            }
+
+            List<ViewPlan> fireViews = new FilteredElementCollector(doc)
+                .OfClass(typeof(ViewPlan))
+                .Cast<ViewPlan>()
+                .Where(vp => !vp.IsTemplate && vp.ViewType == ViewType.AreaPlan && vp.AreaScheme != null && vp.AreaScheme.Id == fireScheme.Id)
+                .ToList();
+
+            if (opts != null && opts.TargetViewId > 0)
+            {
+                fireViews = fireViews.Where(vp => vp.Id.GetIdVal() == opts.TargetViewId).ToList();
+                if (fireViews.Count == 0)
+                {
+                    logs.Add("[WARN] 指定視圖 (ID=" + opts.TargetViewId + ") 非目前「防火區劃面積」平面視圖，未寫入單區計算式。");
+                    return;
+                }
+            }
+
+            List<Area> placedAreas = new FilteredElementCollector(doc)
+                .OfCategory(BuiltInCategory.OST_Areas)
+                .WhereElementIsNotElementType()
+                .OfType<Area>()
+                .Where(a => a.AreaScheme != null && a.AreaScheme.Id == fireScheme.Id && a.Location != null && a.Area > 0.0)
+                .ToList();
+
+            Dictionary<long, AreaFormulaItem> formulaById = new Dictionary<long, AreaFormulaItem>();
+            foreach (AreaFormulaItem fi in liveAudit.FormulaItems)
+            {
+                if (fi.ElementId > 0) formulaById[fi.ElementId] = fi;
+            }
+
+            SpatialElementBoundaryOptions centerBoundaryOpts = new SpatialElementBoundaryOptions
+            {
+                SpatialElementBoundaryLocation = SpatialElementBoundaryLocation.Center
+            };
+            Dictionary<long, List<AreaBoundaryLoopSnapshot>> loopsCache = new Dictionary<long, List<AreaBoundaryLoopSnapshot>>();
+            List<AreaBoundaryLoopSnapshot> GetLoopsForArea(Area a)
+            {
+                long aid = a.Id.GetIdVal();
+                if (!loopsCache.TryGetValue(aid, out List<AreaBoundaryLoopSnapshot> cached))
+                {
+                    cached = FireCompartmentAuditEngine.ExtractAreaBoundaryLoops(a, centerBoundaryOpts);
+                    loopsCache[aid] = cached;
+                }
+                return cached;
+            }
+
+            bool includeReg = opts == null || opts.IncludeRegulatoryInAreaNote;
+            int createdCount = 0;
+            int updatedCount = 0;
+            int touchedViews = 0;
+
+            foreach (ViewPlan vp in fireViews)
+            {
+                if (vp.GenLevel == null) continue;
+                long lvlId = vp.GenLevel.Id.GetIdVal();
+                List<Area> levelAreas = placedAreas.Where(a => a.LevelId.GetIdVal() == lvlId).ToList();
+                if (levelAreas.Count == 0) continue;
+
+                List<Area> viewAreas = levelAreas;
+                if (vp.CropBoxActive && vp.CropBox != null)
+                {
+                    BoundingBoxXYZ cb = vp.CropBox;
+                    List<Area> cropped = levelAreas.Where(a =>
+                    {
+                        LocationPoint lpArea = a.Location as LocationPoint;
+                        if (lpArea == null) return false;
+                        return lpArea.Point.X >= cb.Min.X && lpArea.Point.X <= cb.Max.X &&
+                               lpArea.Point.Y >= cb.Min.Y && lpArea.Point.Y <= cb.Max.Y;
+                    }).ToList();
+                    if (cropped.Count > 0) viewAreas = cropped;
+                }
+
+                List<TextNote> viewNotes = new FilteredElementCollector(doc, vp.Id)
+                    .OfClass(typeof(TextNote))
+                    .Cast<TextNote>()
+                    .ToList();
+                List<AreaTag> viewTags = new FilteredElementCollector(doc, vp.Id)
+                    .OfCategory(BuiltInCategory.OST_AreaTags)
+                    .WhereElementIsNotElementType()
+                    .OfType<AreaTag>()
+                    .ToList();
+
+                HashSet<long> claimedNoteIds = new HashSet<long>();
+                bool viewTouched = false;
+                int scale = Math.Max(100, vp.Scale);
+
+                foreach (Area va in viewAreas)
+                {
+                    if (!formulaById.TryGetValue(va.Id.GetIdVal(), out AreaFormulaItem fi)) continue;
+                    viewTouched = true;
+
+                    LocationPoint lp = va.Location as LocationPoint;
+                    BoundingBoxXYZ bb = lp == null ? (va.get_BoundingBox(vp) ?? va.get_BoundingBox(null)) : null;
+                    XYZ fallbackPt = lp != null
+                        ? lp.Point
+                        : (bb != null ? new XYZ(0.5 * (bb.Min.X + bb.Max.X), 0.5 * (bb.Min.Y + bb.Max.Y), 0) : XYZ.Zero);
+                    double fallbackXmm = RevitCompat.FeetToMm(fallbackPt.X);
+                    double fallbackYmm = RevitCompat.FeetToMm(fallbackPt.Y);
+
+                    List<AreaBoundaryLoopSnapshot> loops = GetLoopsForArea(va);
+                    double[] anchorMm = FireAreaFormulaEngine.ComputeBestInteriorAnchorMm(loops, fallbackXmm, fallbackYmm);
+                    double anchorXmm = anchorMm[0];
+                    double anchorYmm = anchorMm[1];
+                    double anchorXf = RevitCompat.MmToFeet(anchorXmm);
+                    double anchorYf = RevitCompat.MmToFeet(anchorYmm);
+
+                    string noteText = FireAreaFormulaEngine.BuildInAreaCenterAnnotationText(fi, rules, includeReg);
+
+                    TextNote bestMatch = null;
+                    double bestDistSq = double.MaxValue;
+                    foreach (TextNote tn in viewNotes)
+                    {
+                        long tid = tn.Id.GetIdVal();
+                        if (claimedNoteIds.Contains(tid)) continue;
+                        string rawTxt = tn.Text ?? "";
+                        if (rawTxt.TrimStart().StartsWith("【", StringComparison.Ordinal)) continue;
+                        if (rawTxt.IndexOf('=') < 0) continue;
+                        string[] tnLines = rawTxt.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                        string firstLine = tnLines.Length > 0 ? tnLines[0].Trim() : "";
+                        if (!string.Equals(firstLine, fi.Name, StringComparison.OrdinalIgnoreCase)) continue;
+
+                        XYZ coord = tn.Coord ?? XYZ.Zero;
+                        double dSq = Math.Pow(coord.X - anchorXf, 2) + Math.Pow(coord.Y - anchorYf, 2);
+                        if (dSq < bestDistSq)
+                        {
+                            bestDistSq = dSq;
+                            bestMatch = tn;
+                        }
+                    }
+
+                    if (bestMatch != null)
+                    {
+                        claimedNoteIds.Add(bestMatch.Id.GetIdVal());
+                        if (!string.Equals(bestMatch.Text ?? "", noteText, StringComparison.Ordinal))
+                        {
+                            bestMatch.Text = noteText;
+                        }
+                        updatedCount++;
+                        continue;
+                    }
+
+                    bool nearTag = false;
+                    foreach (AreaTag tg in viewTags)
+                    {
+                        XYZ tp = tg.TagHeadPosition;
+                        if (tp == null) continue;
+                        double distMm = Math.Sqrt(Math.Pow(RevitCompat.FeetToMm(tp.X) - anchorXmm, 2) + Math.Pow(RevitCompat.FeetToMm(tp.Y) - anchorYmm, 2));
+                        if (distMm < scale * 3.0)
+                        {
+                            nearTag = true;
+                            break;
+                        }
+                    }
+
+                    if (nearTag)
+                    {
+                        double shiftedYmm = anchorYmm - scale * 3.8;
+                        if (loops == null || loops.Count == 0)
+                        {
+                            anchorYmm = shiftedYmm;
+                        }
+                        else
+                        {
+                            List<List<double[]>> ptsList = loops.Select(l => l.PointsMm ?? new List<double[]>()).ToList();
+                            int outerIdx = FireAreaFormulaEngine.SelectOuterLoopIndex(ptsList);
+                            bool inOuter = FireAreaFormulaEngine.IsPointInPolygon(anchorXmm, shiftedYmm, ptsList[outerIdx]);
+                            bool inHole = false;
+                            for (int li = 0; li < ptsList.Count; li++)
+                            {
+                                if (li == outerIdx) continue;
+                                if (ptsList[li].Count >= 3 && FireAreaFormulaEngine.IsPointInPolygon(anchorXmm, shiftedYmm, ptsList[li]))
+                                {
+                                    inHole = true;
+                                    break;
+                                }
+                            }
+                            if (inOuter && !inHole)
+                            {
+                                anchorYmm = shiftedYmm;
+                            }
+                        }
+                    }
+
+                    XYZ pos = new XYZ(RevitCompat.MmToFeet(anchorXmm), RevitCompat.MmToFeet(anchorYmm), 0);
+                    TextNoteOptions tnOpts = new TextNoteOptions
+                    {
+                        TypeId = txtType.Id,
+                        HorizontalAlignment = HorizontalTextAlignment.Center
+                    };
+                    TextNote.Create(doc, vp.Id, pos, noteText, tnOpts);
+                    createdCount++;
+                }
+
+                if (viewTouched) touchedViews++;
+            }
+
+            logs.Add("[OK] 各火區區塊內單區計算式已同步（涵蓋 " + touchedViews + " 張平面視圖）：新增 " + createdCount + " 處、原地更新 " + updatedCount + " 處。");
+        }
+
         private static void WriteFloorFormulaTextNotesStep(
             Document doc,
             AreaScheme fireScheme,
             FireAuditResult liveAudit,
             FireCompartmentRules rules,
             string style,
+            long targetViewId,
             List<string> logs)
         {
             if (liveAudit == null || liveAudit.FormulaItems == null || liveAudit.FormulaItems.Count == 0)
@@ -1250,6 +1562,11 @@ namespace FireCompartmentQA.Engine
                 .Cast<ViewPlan>()
                 .Where(vp => !vp.IsTemplate && vp.ViewType == ViewType.AreaPlan && vp.AreaScheme != null && vp.AreaScheme.Id == fireScheme.Id)
                 .ToList();
+
+            if (targetViewId > 0)
+            {
+                fireViews = fireViews.Where(vp => vp.Id.GetIdVal() == targetViewId).ToList();
+            }
 
             List<Area> placedAreas = new FilteredElementCollector(doc)
                 .OfCategory(BuiltInCategory.OST_Areas)

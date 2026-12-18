@@ -1,6 +1,6 @@
 # Revit 防火區劃 AreaScheme 與底盤建置標準 SOP
 
-> 本 SOP 整合工程圖說慣例、建照審核計算式需求與 `FireCompartmentSetupEngine` 九步驟單一 Transaction 標準底盤流程。
+> 本 SOP 整合工程圖說慣例、建照審核計算式需求與 `FireCompartmentSetupEngine` 11 步驟單一 Transaction 標準底盤暨圖面計算式寫入流程。
 
 ---
 
@@ -9,13 +9,14 @@
 1. **面積方案（AreaScheme）名稱**：
    - 推薦名稱：**`防火區劃面積`**（或含「防火區劃」之變體，系統亦支援 `執照面積` / `建築樓地板面積` 作為跨方案對帳參考）。
    - **Revit API 限制**：Revit API 不支援由程式直接建立全新 `AreaScheme`，請先於「建築 → 面積 → 面積和體積計算 → 面積方案」手動新增 `防火區劃面積`。
-2. **三項標準共用參數（`FireCompartment_SharedParams.txt`，全部綁定於 `OST_Areas` 實例參數）**：
+2. **四項標準共用參數（`FireCompartment_SharedParams.txt`，全部綁定於 `OST_Areas` 實例參數）**：
    - `防火區劃類型`（GUID: `f1a2c3d4-1001-4a11-8b22-000000000001`，文字）：填寫標準分類值
      - **`一小時防火時效`**（C 類，§79 / §83）
      - **`停車空間／大空間自成區劃`**（A 類，§79-1）
      - **`垂直豎道區劃`**（B 類，§79-2）
    - `防火區劃棟別`（GUID: `f1a2c3d4-1002-4a11-8b22-000000000002`，文字）：分棟建築案（如多棟廠區、開發案）用於彙總分棟面積表，例如 `A棟`、`B棟`、`主棟`、`地下室`。
    - `豎道群組編號`（GUID: `f1a2c3d4-1003-4a11-8b22-000000000003`，文字）：B 類垂直豎道跨層對應鍵值，例如 `B1`、`B2`、`C1-SHAFT`。
+   - `防火區劃計算式`（GUID: `f1a2c3d4-1004-4a11-8b22-000000000004`，文字，供明細表與標籤擴充使用）：自動填入單區幾何算式（如 `12.50×8.40 = 105.00 m²`），可供 `AreaTag` 與明細表直接帶出。
 
 ---
 
@@ -39,14 +40,14 @@
 
 ---
 
-## 四、標準底盤建置精靈（9 步驟單一 Transaction）
+## 四、標準底盤建置精靈（11 步驟單一 Transaction）＆「圖面寫入 面積計算式」快速按鈕
 
-執行 `防火區劃 QA → 防火區劃 底盤建置` 可依選擇之規則檔一次完成下列 9 項建置步驟（全部包在單一 `Transaction` 內，可隨時 `Ctrl+Z` 復原）：
+執行 `防火區劃 QA → 防火區劃 底盤建置` 可依選擇之規則檔一次完成下列 11 項建置步驟（全部包在單一 `Transaction` 內，可隨時 `Ctrl+Z` 復原）；若只需在現成圖面標註算式而不改動樣板或配色，可直接點選功能區第 5 顆按鈕 **`圖面寫入 面積計算式`**：
 
-1. **綁定三項共用參數 (`BindSharedParametersStep`)**：自動檢驗並載入 `FireCompartment_SharedParams.txt` 至 `OST_Areas`。
+1. **綁定四項共用參數 (`BindSharedParametersStep`)**：自動檢驗並載入 `FireCompartment_SharedParams.txt` 至 `OST_Areas`（含 `防火區劃計算式`）。
 2. **批次建立缺漏防火區劃平面視圖 (`CreateMissingAreaPlansStep`)**：自動偵測模型所有 `Level` 並列出尚未建立對應「防火區劃面積」平面之樓層（含地下層、夾層、屋突層），依勾選批次建立 `AreaPlan` 並設定預設出圖比例（例如 `1:300`）。
 3. **建立精簡面積標籤類型 (`CreateCompactAreaTagStep`)**：自既有 `OST_AreaTags` 複製建立 **`防火區劃標籤`**，僅開啟 `Name` 顯示並關閉 `Area` / `Number` / 冗餘欄位，避免平面標籤與圖面重疊。
-4. **建立 4 層排序標準面積明細表 (`CreateAreaScheduleStep`)**：自動建立 **`防火區劃面積明細表`**，依 **棟別 → 樓層 → 類型 → 名稱** 四層排序並自動開啟面積加總。
+4. **建立 4 層排序標準面積明細表 (`CreateAreaScheduleStep`)**：自動建立 **`防火區劃面積明細表`**，依 **棟別 → 樓層 → 類型 → 名稱** 四層排序並自動開啟面積加總，且預先納入 **`防火區劃計算式`** 欄位。
 5. **建立製圖填滿與 ColorFill 配色 (`ConfigureColorFillStep`)**：建立 **`防火區劃標準配色`** 與三類製圖填滿樣式，並套用至防火區劃平面視圖。
 6. **建立與套用標準視圖樣板 (`CreateOrUpdateViewTemplateStep`)**：建立或更新 **`防火區劃面積圖`** 視圖樣板：
    - 鎖定：`DisplayStyle = HLR`（隱藏線）、`DetailLevel = Coarse`（粗略）、隱藏 `<區域邊界>`（`OST_AreaSchemeLines`，消除雙重線條）、ColorFill 配色方案；
@@ -56,7 +57,9 @@
    - 第 1 欄：§79 / §79-1 / §79-2 / §79-3 / §83 / §85 / §86 / §242 完整法規依據與本案最大值實測判定；
    - 第 2+ 欄：B 類垂直豎道跨層展開計算式（每欄最多 26 組自動換欄）；
    - 後續欄：各棟各層面積合計總式與 `Cmax` 檢討（每欄最多 26 層自動換欄）。
-9. **各樓層平面自動寫入建照計算式 `TextNote` (`WriteFloorFormulaTextNotesStep`)**：依所選風格（`permit_detailed` 建照送審詳列幾何＋法條＋總計式，或 `a008_compact` 廠房精簡摘要式），自動寫入或智慧更新各平面視圖之計算式文字註記（以視圖裁切框右上側為基準自動定位）。
+9. **各樓層平面自動寫入本層合計計算式 `TextNote` (`WriteFloorFormulaTextNotesStep`)**：依所選風格（`permit_detailed` 建照送審詳列幾何＋法條＋總計式，或 `a008_compact` 廠房精簡摘要式），自動寫入或原地更新各平面視圖之計算式文字註記。
+10. **同步寫入 Area 共用參數「防火區劃計算式」 (`WriteAreaFormulaParameterStep`)**：將各區精簡幾何公式（或實測值）寫入 Area 實例參數，供區域標籤與明細表自動顯示。
+11. **於各火區區塊內部中心標註單區計算式 (`PlaceInAreaFormulaNotesStep`)**：以多邊形質心（含天井內環避讓）精準置入單區幾何計算式 `TextNote`（可選附帶 §79 折半 / §83 / §79-1 判定尾註），自動偵測並閃避既有 `AreaTag`，重複執行時於原位更新不產生重複字塊。
 
 ---
 

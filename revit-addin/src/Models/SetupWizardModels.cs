@@ -25,6 +25,7 @@ namespace FireCompartmentQA.Models
         public bool TypeParamBound { get; set; }
         public bool BuildingParamBound { get; set; }
         public bool ShaftParamBound { get; set; }
+        public bool FormulaParamBound { get; set; }
 
         public bool ScheduleExists { get; set; }
         public string ExistingScheduleName { get; set; } = "";
@@ -48,6 +49,8 @@ namespace FireCompartmentQA.Models
         public int FireAreaPlanViewCount { get; set; }
         public int TotalModelLevelCount { get; set; }
         public int PlacedFireAreaCount { get; set; }
+        public long ActiveFirePlanViewId { get; set; } = -1;
+        public string ActiveFirePlanViewName { get; set; } = "";
         public List<MissingLevelItem> MissingAreaPlanLevels { get; set; } = new List<MissingLevelItem>();
 
         public string SharedParamsFilePath { get; set; } = "";
@@ -75,6 +78,10 @@ namespace FireCompartmentQA.Models
         public bool OverwriteLegendContent { get; set; } = false;
         public bool CreateRegulationFormulaView { get; set; } = true;
         public bool WriteFloorFormulaTextNotes { get; set; } = true;
+        public bool WriteAreaFormulaParameter { get; set; } = true;
+        public bool PlaceInAreaFormulaNotes { get; set; } = true;
+        public bool IncludeRegulatoryInAreaNote { get; set; } = true;
+        public long TargetViewId { get; set; } = -1;
         public string FormulaStyle { get; set; } = "permit_detailed";
 
         public string SharedParamsFilePath { get; set; } = "";

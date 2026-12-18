@@ -35,17 +35,18 @@
 4. **平面 `TextNote` 與總檢討視圖**：支援 `permit_detailed` 與 `a008_compact` 格式，嚴禁 `\u2026`（`…`），統一使用 `\r` 換行與 ASCII `......OK!` / `......NG!`。
 
 ### 2.3 Revit AreaScheme 與底盤標準
-- 面積方案名稱推薦 **`防火區劃面積`**；三項共用參數綁定至 `OST_Areas`：
+- 面積方案名稱推薦 **`防火區劃面積`**；四項共用參數綁定至 `OST_Areas`：
   - `防火區劃類型` (`f1a2c3d4-1001-4a11-8b22-000000000001`)
   - `防火區劃棟別` (`f1a2c3d4-1002-4a11-8b22-000000000002`)
   - `豎道群組編號` (`f1a2c3d4-1003-4a11-8b22-000000000003`)
+  - `防火區劃計算式` (`f1a2c3d4-1004-4a11-8b22-000000000004`，選用擴充欄位，供明細表與區域標籤帶出)
 - 標準視覺與底盤視圖：樣式 **`鋼`** / **`對角交叉填充線 3mm`** / **`<單色填滿>`**（RGB `150 / 180 / 160`）、視圖樣板 **`防火區劃面積圖`**（鎖定 HLR、Coarse、隱藏 `<區域邊界>`；解除比例/方位/Scope Box）、精簡標籤 **`防火區劃標籤`**、純圖例 **`防火區劃圖 標示`**、多欄檢討 **`防火區劃法規與計算式檢討`**。
 
 ---
 
 ## 3. 安全隔離與開發鐵律
 1. **檢核功能絕對純唯讀（0 Revit Transaction）**：`FireCompartmentAuditEngine.cs`、`FireRuleEvaluator.cs`、`FireAreaFormulaEngine.cs` 與 `fire-audit-engine.mjs` 禁止任何 `new Transaction` 或修改模型邏輯。
-2. **建置功能嚴格隔離**：9 步驟標準底盤建置只存在於獨立的 **`防火區劃 底盤建置`**（`SetupWizardWindow` ＋ `FireCompartmentSetupEngine`），執行前雙重確認且全程包入單一 `Transaction`（可 `Ctrl+Z` 復原）。
+2. **建置與寫入功能嚴格隔離**：11 步驟標準底盤建置及圖面計算式寫入只存在於獨立按鈕 **`防火區劃 底盤建置`**（`SetupWizardWindow`）與 **`圖面寫入 面積計算式`**（`WriteFormulasWindow`），經二次確認後全程包入單一 `Transaction`（可 `Ctrl+Z` 復原）。
 3. **禁止寫死路徑、機敏或特定業主案名**：程式碼、規則檔與文件中不可寫死特定本機使用者名稱或特定工程案名。
 4. **全離線零外連匯出**：匯出之 HTML 儀表板禁止包含任何 `http://` / `https://`；Native `.xlsx` Exporter（6 工作表）必須維持無外部套件即可開啟且所有 XML 結構完整通過驗證。
 5. **雙引擎同步**：任何新規則預設值或判斷邏輯，C# 引擎與 Node.js (`skills/fire-compartment-audit/scripts/`) 及兩個 `rules/` 資料夾必須同步更新並通過雙方測試。
