@@ -80,8 +80,8 @@ namespace FireCompartmentQA
                 assemblyPath,
                 "FireCompartmentQA.Commands.OpenSetupWizardCommand")
             {
-                ToolTip = "開啟標準防火區劃底盤建置精靈（獨立確認後寫入模型：綁定 3 項共用參數、建 4 層面積明細表與 3 類標準配色方案）",
-                LongDescription = "先唯讀偵測模型現況（AreaScheme、共用參數、明細表與 ColorFillScheme），僅於您勾選並按下「確認並執行底盤建置」後，於單一 Revit Transaction 內安全寫入模型。",
+                ToolTip = "開啟標準防火區劃底盤與建照計算式建置精靈（獨立確認後寫入模型：參數、平面視圖、樣板、標籤、明細表、配色、純圖例及法規／面積計算式）",
+                LongDescription = "先唯讀偵測模型現況，經確認後於單一 Revit Transaction 內一鍵建置 3 項共用參數、批次補建 AreaPlan、標準視圖樣板（隱藏區域邊界／解鎖比例方位範圍框）、精簡標籤、4 層排序明細表、3 類配色、純圖例視圖「防火區劃圖 標示」、「防火區劃法規與計算式檢討」及各層建照面積計算式 TextNote。",
                 LargeImage = IconFactory.CreateSetupWizardIcon(32),
                 Image = IconFactory.CreateSetupWizardIcon(16)
             };

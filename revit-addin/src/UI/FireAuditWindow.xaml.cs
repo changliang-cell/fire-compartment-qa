@@ -134,6 +134,9 @@ namespace FireCompartmentQA.UI
             GridFloors.ItemsSource = null;
             GridShafts.ItemsSource = null;
             GridReconciliations.ItemsSource = null;
+            GridFormulas.ItemsSource = null;
+            CboFormulaFloorFilter.Items.Clear();
+            TxtFormulaCount.Text = "顯示 0 筆";
             BtnExportHtml.IsEnabled = false;
             BtnExportXlsx.IsEnabled = false;
             KpiAreaCount.Text = "-";
@@ -266,6 +269,17 @@ namespace FireCompartmentQA.UI
             GridShafts.ItemsSource = res.ShaftSummaries;
             GridReconciliations.ItemsSource = res.Reconciliations;
 
+            CboFormulaFloorFilter.SelectionChanged -= FormulaFilterChanged;
+            CboFormulaFloorFilter.Items.Clear();
+            CboFormulaFloorFilter.Items.Add("全部樓層");
+            foreach (string lv in (res.FormulaItems ?? new List<AreaFormulaItem>()).Select(f => f.Level).Where(x => !string.IsNullOrEmpty(x)).Distinct())
+            {
+                CboFormulaFloorFilter.Items.Add(lv);
+            }
+            CboFormulaFloorFilter.SelectedIndex = 0;
+            CboFormulaFloorFilter.SelectionChanged += FormulaFilterChanged;
+            ApplyFormulaFilter();
+
             TxtStatus.Text = string.Format(
                 "檢核完成（{0} ms）：有效區劃 {1} 個，BLOCKER={2}，WARNING={3}，INFO={4}。",
                 res.Meta.ElapsedMs, res.Summary.TotalAreaCount, res.Summary.BlockerCount, res.Summary.WarningCount, res.Summary.InfoCount);
@@ -356,6 +370,77 @@ namespace FireCompartmentQA.UI
             }
             Clipboard.SetText(issue.ElementIdText);
             TxtStatus.Text = "已複製至剪貼簿：" + issue.ElementIdText;
+        }
+
+        private void FormulaFilterChanged(object sender, EventArgs e)
+        {
+            ApplyFormulaFilter();
+        }
+
+        private void ApplyFormulaFilter()
+        {
+            if (_currentResult == null || _currentResult.FormulaItems == null) return;
+            string q = (TxtFormulaSearch.Text ?? "").Trim();
+            string floorFilter = CboFormulaFloorFilter.SelectedItem as string;
+            if (floorFilter == "全部樓層") floorFilter = null;
+            string classFilter = null;
+            if (CboFormulaClassFilter.SelectedItem is ComboBoxItem cbi && cbi.Tag != null)
+            {
+                classFilter = cbi.Tag.ToString();
+            }
+
+            List<AreaFormulaItem> filtered = _currentResult.FormulaItems.Where(it =>
+            {
+                if (!string.IsNullOrEmpty(floorFilter) && !string.Equals(it.Level, floorFilter, StringComparison.OrdinalIgnoreCase)) return false;
+                if (!string.IsNullOrEmpty(classFilter) && !string.Equals(it.ClassCode, classFilter, StringComparison.OrdinalIgnoreCase)) return false;
+                if (!string.IsNullOrEmpty(q))
+                {
+                    bool hit = (it.Building ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0
+                            || (it.Level ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0
+                            || (it.Name ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0
+                            || (it.Comments ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0
+                            || (it.ShapeType ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0
+                            || (it.GeometricFormula ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0
+                            || (it.RegulatoryFormula ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (!hit) return false;
+                }
+                return true;
+            }).ToList();
+
+            GridFormulas.ItemsSource = filtered;
+            TxtFormulaCount.Text = "顯示 " + filtered.Count + " / " + _currentResult.FormulaItems.Count + " 筆（可拆解：" + _currentResult.Summary.FormulaDecomposedCount + "）";
+        }
+
+        private void LocateSelectedFormula()
+        {
+            AreaFormulaItem item = GridFormulas.SelectedItem as AreaFormulaItem;
+            if (item == null)
+            {
+                TxtStatus.Text = "請先於「建照面積計算式」選取一筆項目。";
+                return;
+            }
+            _eventHandler.Enqueue(new FirePendingRequest
+            {
+                Kind = FireActionKind.SelectAndZoom,
+                ViewId = item.ViewId,
+                ElementIds = item.ElementId > 0 ? new List<long> { item.ElementId } : new List<long>(),
+                UiDispatcher = Dispatcher,
+                OnStatus = msg => TxtStatus.Text = msg
+            });
+        }
+
+        private void BtnLocateFormula_Click(object sender, RoutedEventArgs e) => LocateSelectedFormula();
+        private void GridFormulas_MouseDoubleClick(object sender, MouseButtonEventArgs e) => LocateSelectedFormula();
+
+        private void BtnCopyFullFormula_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentResult == null || string.IsNullOrWhiteSpace(_currentResult.PermitFormulaReportText))
+            {
+                TxtStatus.Text = "目前尚無可複製的建照面積計算式。";
+                return;
+            }
+            Clipboard.SetText(_currentResult.PermitFormulaReportText);
+            TxtStatus.Text = "已複製全案建照面積計算式總表（共 " + _currentResult.FormulaItems.Count + " 筆）至剪貼簿。";
         }
 
         private void BtnExportHtml_Click(object sender, RoutedEventArgs e)

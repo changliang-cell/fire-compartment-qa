@@ -237,6 +237,10 @@ namespace FireCompartmentQA.Engine
             FireParameterAliases aliases = rules.ParameterAliases ?? new FireParameterAliases();
             Dictionary<string, double> fireTotalsByLevel = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             Dictionary<long, List<Area>> placedAreasByLevelId = new Dictionary<long, List<Area>>();
+            SpatialElementBoundaryOptions centerBoundaryOpts = new SpatialElementBoundaryOptions
+            {
+                SpatialElementBoundaryLocation = SpatialElementBoundaryLocation.Center
+            };
 
             foreach (Area a in allAreas)
             {
@@ -258,6 +262,10 @@ namespace FireCompartmentQA.Engine
                     double sqm = placed ? RevitCompat.SqFtToSqm(a.Area) : 0.0;
                     long vid = viewIdByLevel.TryGetValue(levelName, out long mappedVid) ? mappedVid : 0;
 
+                    List<AreaBoundaryLoopSnapshot> loops = placed
+                        ? ExtractAreaBoundaryLoops(a, centerBoundaryOpts)
+                        : new List<AreaBoundaryLoopSnapshot>();
+
                     snap.Areas.Add(new FireAreaSnapshot
                     {
                         ElementId = a.Id.GetIdVal(),
@@ -269,7 +277,8 @@ namespace FireCompartmentQA.Engine
                         Comments = commentsVal,
                         AreaSqm = sqm,
                         IsPlaced = placed,
-                        ViewId = vid
+                        ViewId = vid,
+                        BoundaryLoops = loops
                     });
 
                     if (placed)
@@ -295,10 +304,14 @@ namespace FireCompartmentQA.Engine
                 }
             }
 
-            // FC-07: Fire Door / Window Fire Rating completeness
+            // FC-07: Fire Door / Window Fire Rating & Smoke completeness
             if (options.CheckDoors && rules.FireDoorCheck != null && rules.FireDoorCheck.Enabled)
             {
                 Regex fireNameRx = FireCompartmentRules.ToRegex(rules.FireDoorCheck.FireNamePattern);
+                bool smokeEnabled = rules.FireDoorCheck.SmokeCheckEnabled;
+                Regex smokeLocRx = smokeEnabled ? FireCompartmentRules.ToRegex(rules.FireDoorCheck.SmokeLocationPattern) : null;
+                Regex smokeRateRx = smokeEnabled ? FireCompartmentRules.ToRegex(rules.FireDoorCheck.SmokeRatingPattern) : null;
+
                 List<Element> openings = new FilteredElementCollector(doc)
                     .WherePasses(new ElementMulticategoryFilter(new[] { BuiltInCategory.OST_Doors, BuiltInCategory.OST_Windows }))
                     .WhereElementIsNotElementType()
@@ -312,13 +325,27 @@ namespace FireCompartmentQA.Engine
                     string famName = (fi != null && fi.Symbol != null && fi.Symbol.Family != null) ? fi.Symbol.Family.Name : "";
                     string fullName = famName + " " + typeName;
 
-                    if (fireNameRx != null && fireNameRx.IsMatch(fullName))
+                    bool isFireNamed = fireNameRx != null && fireNameRx.IsMatch(fullName);
+                    bool isSmokeLoc = smokeEnabled && smokeLocRx != null && smokeLocRx.IsMatch(fullName);
+                    if (!isFireNamed && !isSmokeLoc) continue;
+
+                    string rating = ReadDoorFireRating(op, typeEl);
+                    if (isFireNamed)
                     {
                         snap.TotalFireDoorCount++;
-                        string rating = ReadDoorFireRating(op, typeEl);
                         if (string.IsNullOrWhiteSpace(rating))
                         {
                             snap.FireDoorsMissingRating.Add(op.Id.GetIdVal());
+                        }
+                    }
+
+                    if (isSmokeLoc)
+                    {
+                        snap.SmokeDoorsCheckedCount++;
+                        string combined = fullName + " " + (rating ?? "");
+                        if (smokeRateRx != null && !smokeRateRx.IsMatch(combined))
+                        {
+                            snap.SmokeDoorsMissingMarking.Add(op.Id.GetIdVal());
                         }
                     }
                 }
@@ -330,10 +357,14 @@ namespace FireCompartmentQA.Engine
                 List<View> legendViews = new FilteredElementCollector(doc)
                     .OfClass(typeof(View))
                     .Cast<View>()
-                    .Where(v => !v.IsTemplate && v.ViewType == ViewType.Legend)
+                    .Where(v => !v.IsTemplate && (v.ViewType == ViewType.Legend || v.ViewType == ViewType.DraftingView))
                     .ToList();
                 FireDrawingStandardsConfig ds = rules.DrawingStandards ?? new FireDrawingStandardsConfig();
-                snap.MissingPureLegendView = !legendViews.Any(lv => MatchesAnyPattern(lv.Name, ds.ExpectedLegendNamePatterns));
+                snap.MissingPureLegendView = !legendViews.Any(lv => lv.ViewType == ViewType.Legend && MatchesAnyPattern(lv.Name, ds.ExpectedLegendNamePatterns));
+                snap.HasRegulationFormulaLegendView = legendViews.Any(lv =>
+                    (lv.Name ?? "").IndexOf("法規", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    (lv.Name ?? "").IndexOf("計算式", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    (lv.Name ?? "").IndexOf("豎道", StringComparison.OrdinalIgnoreCase) >= 0);
 
                 Dictionary<long, long> sheetByViewId = new Dictionary<long, long>();
                 foreach (Viewport vp in new FilteredElementCollector(doc).OfClass(typeof(Viewport)).Cast<Viewport>())
@@ -468,7 +499,7 @@ namespace FireCompartmentQA.Engine
 
                     double stated = 0.0;
                     double expected = fireTotalsByLevel.TryGetValue(lvName, out double expVal) ? expVal : 0.0;
-                    Match m = Regex.Match(txt, @"(?:總面積|面積合計|合計)\s*[:：]?\s*([0-9][0-9,]*\.?[0-9]*)\s*(?:㎡|m²|m2)", RegexOptions.IgnoreCase);
+                    Match m = Regex.Match(txt, @"(?:總面積|面積合計|合計\s*=|合計)\s*[:：=]?\s*([0-9][0-9,]*\.?[0-9]*)\s*(?:㎡|m²|m2)", RegexOptions.IgnoreCase);
                     if (m.Success)
                     {
                         string numStr = m.Groups[1].Value.Replace(",", "");
@@ -548,6 +579,55 @@ namespace FireCompartmentQA.Engine
             }
 
             return false;
+        }
+
+        private static List<AreaBoundaryLoopSnapshot> ExtractAreaBoundaryLoops(Area area, SpatialElementBoundaryOptions opts)
+        {
+            List<AreaBoundaryLoopSnapshot> result = new List<AreaBoundaryLoopSnapshot>();
+            if (area == null) return result;
+            try
+            {
+                IList<IList<BoundarySegment>> loops = area.GetBoundarySegments(opts);
+                if (loops == null || loops.Count == 0) return result;
+
+                foreach (IList<BoundarySegment> loop in loops)
+                {
+                    if (loop == null || loop.Count == 0) continue;
+                    AreaBoundaryLoopSnapshot ls = new AreaBoundaryLoopSnapshot();
+                    foreach (BoundarySegment seg in loop)
+                    {
+                        Curve curve = seg.GetCurve();
+                        if (curve == null) continue;
+                        if (curve is Line)
+                        {
+                            XYZ p0 = curve.GetEndPoint(0);
+                            ls.PointsMm.Add(new[] { RevitCompat.FeetToMm(p0.X), RevitCompat.FeetToMm(p0.Y) });
+                        }
+                        else
+                        {
+                            ls.HasNonLinearEdge = true;
+                            IList<XYZ> tess = curve.Tessellate();
+                            if (tess != null && tess.Count > 0)
+                            {
+                                int take = tess.Count > 1 ? tess.Count - 1 : tess.Count;
+                                for (int i = 0; i < take; i++)
+                                {
+                                    ls.PointsMm.Add(new[] { RevitCompat.FeetToMm(tess[i].X), RevitCompat.FeetToMm(tess[i].Y) });
+                                }
+                            }
+                        }
+                    }
+                    if (ls.PointsMm.Count >= 3)
+                    {
+                        result.Add(ls);
+                    }
+                }
+            }
+            catch
+            {
+                // Ignore transient invalid geometry loops cleanly
+            }
+            return result;
         }
 
         private static string ReadDoorFireRating(Element instance, Element typeEl)

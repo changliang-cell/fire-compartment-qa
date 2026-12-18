@@ -27,6 +27,12 @@ namespace FireCompartmentQA.Models
         [JsonProperty("floorThreshold")]
         public int FloorThreshold { get; set; } = 11;
 
+        [JsonProperty("occupancyGroup")]
+        public string OccupancyGroup { get; set; } = "general";
+
+        [JsonProperty("finishGrade")]
+        public string FinishGrade { get; set; } = "nonCombustibleAll";
+
         [JsonProperty("limitUnfinishedSqm")]
         public double LimitUnfinishedSqm { get; set; } = 100.0;
 
@@ -35,6 +41,12 @@ namespace FireCompartmentQA.Models
 
         [JsonProperty("limitNonCombustibleSqm")]
         public double LimitNonCombustibleSqm { get; set; } = 500.0;
+
+        [JsonProperty("limitH2UnfinishedSqm")]
+        public double LimitH2UnfinishedSqm { get; set; } = 200.0;
+
+        [JsonProperty("limitH2FlameRetardantSqm")]
+        public double LimitH2FlameRetardantSqm { get; set; } = 400.0;
 
         [JsonProperty("sprinklerDoubling")]
         public bool SprinklerDoubling { get; set; } = false;
@@ -89,6 +101,42 @@ namespace FireCompartmentQA.Models
 
         [JsonProperty("validRatingPattern")]
         public string ValidRatingPattern { get; set; } = "(?i)(60|1hr|1小時|F60|30|F30|90|120|2hr)";
+
+        [JsonProperty("smokeCheckEnabled")]
+        public bool SmokeCheckEnabled { get; set; } = true;
+
+        [JsonProperty("smokeLocationPattern")]
+        public string SmokeLocationPattern { get; set; } = "(?i)(昇降機|電梯|安全梯|排煙|管道間|檢修門|維修門|shaft|stair|elevator)";
+
+        [JsonProperty("smokeRatingPattern")]
+        public string SmokeRatingPattern { get; set; } = "(?i)(遮煙|smoke|60A|F60A|60B|F60B|(?<![A-Z])S(?![A-Z]))";
+    }
+
+    public class FormulaStandardsConfig
+    {
+        [JsonProperty("decimals")]
+        public int Decimals { get; set; } = 2;
+
+        [JsonProperty("angleToleranceDeg")]
+        public double AngleToleranceDeg { get; set; } = 1.0;
+
+        [JsonProperty("areaToleranceSqm")]
+        public double AreaToleranceSqm { get; set; } = 0.05;
+
+        [JsonProperty("areaUnitLabel")]
+        public string AreaUnitLabel { get; set; } = "m²";
+
+        [JsonProperty("enableOrthogonalDecomposition")]
+        public bool EnableOrthogonalDecomposition { get; set; } = true;
+
+        [JsonProperty("includeInnerLoopDeduction")]
+        public bool IncludeInnerLoopDeduction { get; set; } = true;
+
+        [JsonProperty("defaultFormulaStyle")]
+        public string DefaultFormulaStyle { get; set; } = "permit_detailed";
+
+        [JsonProperty("requireFormulaNoteInViews")]
+        public bool RequireFormulaNoteInViews { get; set; } = true;
     }
 
     public class FireDrawingStandardsConfig
@@ -186,6 +234,9 @@ namespace FireCompartmentQA.Models
         [JsonProperty("highFireLoadKeywords")]
         public List<string> HighFireLoadKeywords { get; set; } = new List<string> { "變電", "受電", "高壓電", "發電機", "儲油", "油庫", "鍋爐", "中央廚房", "商用廚房", "垃圾", "資源回收" };
 
+        [JsonProperty("kitchenKeywords")]
+        public List<string> KitchenKeywords { get; set; } = new List<string> { "廚房", "商業廚房", "中央廚房", "營業廚房", "配膳廚房" };
+
         [JsonProperty("largeSpaceValidKeywords")]
         public List<string> LargeSpaceValidKeywords { get; set; } = new List<string> { "停車", "車道", "坡道", "廠房", "作業", "場館", "運動", "體育", "觀眾", "劇院", "集會", "大廳", "挑空", "中庭", "warehouse", "parking" };
 
@@ -197,6 +248,9 @@ namespace FireCompartmentQA.Models
 
         [JsonProperty("drawingStandards")]
         public FireDrawingStandardsConfig DrawingStandards { get; set; } = new FireDrawingStandardsConfig();
+
+        [JsonProperty("formulaStandards")]
+        public FormulaStandardsConfig FormulaStandards { get; set; } = new FormulaStandardsConfig();
 
         private static Dictionary<string, FireClassDefinition> CreateDefaultClasses()
         {
@@ -245,12 +299,45 @@ namespace FireCompartmentQA.Models
             return SprinklerDoublingEnabled ? baseLim * mult : baseLim;
         }
 
-        public double GetEffectiveHighRiseNonCombustibleLimitSqm()
+        public double GetEffectiveHighRiseLimitSqm(out string articleClause)
         {
             HighRiseRulesConfig hr = HighRiseRules ?? new HighRiseRulesConfig();
-            double baseLim = hr.LimitNonCombustibleSqm > 0 ? hr.LimitNonCombustibleSqm : 500.0;
+            bool isH2 = string.Equals((hr.OccupancyGroup ?? "").Trim(), "H-2", StringComparison.OrdinalIgnoreCase);
+            string grade = (hr.FinishGrade ?? "nonCombustibleAll").Trim();
+
+            double baseLim;
+            if (string.Equals(grade, "general", StringComparison.OrdinalIgnoreCase))
+            {
+                baseLim = isH2
+                    ? (hr.LimitH2UnfinishedSqm > 0 ? hr.LimitH2UnfinishedSqm : 200.0)
+                    : (hr.LimitUnfinishedSqm > 0 ? hr.LimitUnfinishedSqm : 100.0);
+                articleClause = isH2 ? "建築技術規則 §83第1款(H-2組)" : "建築技術規則 §83第1款";
+            }
+            else if (string.Equals(grade, "nonCombustibleAbove120cm", StringComparison.OrdinalIgnoreCase))
+            {
+                baseLim = isH2
+                    ? (hr.LimitH2FlameRetardantSqm > 0 ? hr.LimitH2FlameRetardantSqm : 400.0)
+                    : (hr.LimitFlameRetardantSqm > 0 ? hr.LimitFlameRetardantSqm : 200.0);
+                articleClause = isH2 ? "建築技術規則 §83第2款(H-2組)" : "建築技術規則 §83第2款";
+            }
+            else
+            {
+                baseLim = hr.LimitNonCombustibleSqm > 0 ? hr.LimitNonCombustibleSqm : 500.0;
+                articleClause = "建築技術規則 §83第3款";
+            }
+
             double mult = SprinklerMultiplier > 0 ? SprinklerMultiplier : 2.0;
-            return hr.SprinklerDoubling ? baseLim * mult : baseLim;
+            if (hr.SprinklerDoubling)
+            {
+                articleClause += "＋自動滅火設備折半免計";
+                return baseLim * mult;
+            }
+            return baseLim;
+        }
+
+        public double GetEffectiveHighRiseNonCombustibleLimitSqm()
+        {
+            return GetEffectiveHighRiseLimitSqm(out _);
         }
 
         public static Regex ToRegex(string pattern)
@@ -283,8 +370,10 @@ namespace FireCompartmentQA.Models
             if (rules.HighRiseRules == null) rules.HighRiseRules = new HighRiseRulesConfig();
             if (rules.Reconciliation == null) rules.Reconciliation = new ReconciliationConfig();
             if (rules.ClassDefinitions == null || rules.ClassDefinitions.Count == 0) rules.ClassDefinitions = CreateDefaultClasses();
+            if (rules.KitchenKeywords == null || rules.KitchenKeywords.Count == 0) rules.KitchenKeywords = new List<string> { "廚房", "商業廚房", "中央廚房", "營業廚房", "配膳廚房" };
             if (rules.FireDoorCheck == null) rules.FireDoorCheck = new FireDoorCheckConfig();
             if (rules.DrawingStandards == null) rules.DrawingStandards = new FireDrawingStandardsConfig();
+            if (rules.FormulaStandards == null) rules.FormulaStandards = new FormulaStandardsConfig();
             return rules;
         }
     }

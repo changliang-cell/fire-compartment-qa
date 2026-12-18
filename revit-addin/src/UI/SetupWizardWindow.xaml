@@ -1,14 +1,14 @@
 <Window x:Class="FireCompartmentQA.UI.SetupWizardWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="防火區劃標準底盤建置精靈（獨立確認寫入）"
-        Width="740" Height="640"
-        MinWidth="660" MinHeight="560"
+        Title="防火區劃標準底盤與建照計算式建置精靈（確認後寫入）"
+        Width="860" Height="760"
+        MinWidth="740" MinHeight="620"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResize"
         Background="#F8FAFC"
         FontFamily="Microsoft JhengHei, Segoe UI">
-  <Grid Margin="18">
+  <Grid Margin="16">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
@@ -19,69 +19,156 @@
     </Grid.RowDefinitions>
 
     <!-- Header -->
-    <Border Grid.Row="0" Background="#1E293B" CornerRadius="10" Padding="16,12" Margin="0,0,0,12">
-      <StackPanel>
-        <TextBlock Text="防火區劃標準底盤建置精靈（FireCompartment Setup）" Foreground="White" FontSize="16" FontWeight="Bold"/>
-        <TextBlock x:Name="TxtModelName" Text="模型：-" Foreground="#CBD5E1" FontSize="12" Margin="0,4,0,0"/>
-      </StackPanel>
+    <Border Grid.Row="0" Background="#1E293B" CornerRadius="10" Padding="16,11" Margin="0,0,0,10">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <StackPanel Grid.Column="0">
+          <TextBlock Text="防火區劃標準底盤與建照計算式建置精靈（FireCompartment Setup）" Foreground="White" FontSize="15.5" FontWeight="Bold"/>
+          <TextBlock x:Name="TxtModelName" Text="模型：-" Foreground="#CBD5E1" FontSize="12" Margin="0,3,0,0"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock Text="法規基準：" Foreground="#CBD5E1" VerticalAlignment="Center" FontSize="12" Margin="0,0,6,0"/>
+          <ComboBox x:Name="CboSetupRules" Width="250" Height="27" DisplayMemberPath="DisplayName" SelectedValuePath="FilePath" Margin="0,0,6,0"/>
+          <Button Content="瀏覽..." Click="BtnBrowseRule_Click" Height="27" Padding="10,0" Background="#334155" Foreground="White" BorderThickness="0" Cursor="Hand"/>
+        </StackPanel>
+      </Grid>
     </Border>
 
     <!-- Preflight Status -->
-    <Border Grid.Row="1" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,12">
+    <Border Grid.Row="1" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,10">
       <StackPanel>
-        <TextBlock Text="一、目前模型唯讀預檢結果" FontWeight="Bold" FontSize="13" Foreground="#0F172A" Margin="0,0,0,8"/>
+        <TextBlock Text="一、目前模型唯讀預檢結果" FontWeight="Bold" FontSize="13" Foreground="#0F172A" Margin="0,0,0,6"/>
         <Grid>
           <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="220"/>
+            <ColumnDefinition Width="185"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="185"/>
             <ColumnDefinition Width="*"/>
           </Grid.ColumnDefinitions>
           <Grid.RowDefinitions>
-            <RowDefinition Height="24"/>
-            <RowDefinition Height="24"/>
-            <RowDefinition Height="24"/>
-            <RowDefinition Height="24"/>
-            <RowDefinition Height="24"/>
+            <RowDefinition Height="22"/>
+            <RowDefinition Height="22"/>
+            <RowDefinition Height="22"/>
+            <RowDefinition Height="22"/>
+            <RowDefinition Height="22"/>
           </Grid.RowDefinitions>
-          <TextBlock Grid.Row="0" Grid.Column="0" Text="1. 防火區劃 AreaScheme：" Foreground="#475569" VerticalAlignment="Center"/>
-          <TextBlock x:Name="TxtSchemeStatus" Grid.Row="0" Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center"/>
 
-          <TextBlock Grid.Row="1" Grid.Column="0" Text="2. 三項標準共用參數綁定：" Foreground="#475569" VerticalAlignment="Center"/>
-          <TextBlock x:Name="TxtParamStatus" Grid.Row="1" Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <TextBlock Grid.Row="0" Grid.Column="0" Text="1. AreaScheme 配置：" Foreground="#475569" VerticalAlignment="Center" FontSize="12"/>
+          <TextBlock x:Name="TxtSchemeStatus" Grid.Row="0" Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="12"/>
 
-          <TextBlock Grid.Row="2" Grid.Column="0" Text="3. 四層排序面積明細表：" Foreground="#475569" VerticalAlignment="Center"/>
-          <TextBlock x:Name="TxtScheduleStatus" Grid.Row="2" Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <TextBlock Grid.Row="0" Grid.Column="2" Text="5. 面積平面視圖：" Foreground="#475569" VerticalAlignment="Center" FontSize="12"/>
+          <TextBlock x:Name="TxtAreaPlansStatus" Grid.Row="0" Grid.Column="3" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="12"/>
 
-          <TextBlock Grid.Row="3" Grid.Column="0" Text="4. 三類標準 ColorFill 配色：" Foreground="#475569" VerticalAlignment="Center"/>
-          <TextBlock x:Name="TxtColorStatus" Grid.Row="3" Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <TextBlock Grid.Row="1" Grid.Column="0" Text="2. 三項標準共用參數：" Foreground="#475569" VerticalAlignment="Center" FontSize="12"/>
+          <TextBlock x:Name="TxtParamStatus" Grid.Row="1" Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="12"/>
 
-          <TextBlock Grid.Row="4" Grid.Column="0" Text="5. 共用參數定義檔路徑：" Foreground="#475569" VerticalAlignment="Center"/>
-          <TextBlock x:Name="TxtSharedFileStatus" Grid.Row="4" Grid.Column="1" FontSize="11" Foreground="#334155" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Grid.Row="1" Grid.Column="2" Text="6. 視圖樣板 / 精簡標籤：" Foreground="#475569" VerticalAlignment="Center" FontSize="12"/>
+          <TextBlock x:Name="TxtTemplateTagStatus" Grid.Row="1" Grid.Column="3" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="12"/>
+
+          <TextBlock Grid.Row="2" Grid.Column="0" Text="3. 四層排序明細表：" Foreground="#475569" VerticalAlignment="Center" FontSize="12"/>
+          <TextBlock x:Name="TxtScheduleStatus" Grid.Row="2" Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="12"/>
+
+          <TextBlock Grid.Row="2" Grid.Column="2" Text="7. 純圖例視圖 (標示)：" Foreground="#475569" VerticalAlignment="Center" FontSize="12"/>
+          <TextBlock x:Name="TxtLegendStatus" Grid.Row="2" Grid.Column="3" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="12"/>
+
+          <TextBlock Grid.Row="3" Grid.Column="0" Text="4. 三類標準 ColorFill：" Foreground="#475569" VerticalAlignment="Center" FontSize="12"/>
+          <TextBlock x:Name="TxtColorStatus" Grid.Row="3" Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="12"/>
+
+          <TextBlock Grid.Row="3" Grid.Column="2" Text="8. 法規與計算式總表：" Foreground="#475569" VerticalAlignment="Center" FontSize="12"/>
+          <TextBlock x:Name="TxtRegulationViewStatus" Grid.Row="3" Grid.Column="3" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="12"/>
+
+          <TextBlock Grid.Row="4" Grid.Column="0" Text="9. 共用參數定義檔：" Foreground="#475569" VerticalAlignment="Center" FontSize="12"/>
+          <TextBlock x:Name="TxtSharedFileStatus" Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3" FontSize="11" Foreground="#334155" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
         </Grid>
 
-        <Border x:Name="BoxMissingSchemeHint" Visibility="Collapsed" Background="#FEF3C7" BorderBrush="#F59E0B" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,8,0,0">
-          <TextBlock TextWrapping="Wrap" Foreground="#92400E" FontSize="12"
-                     Text="提醒：因 Revit API 規範無法由程式從零建立全新 AreaScheme，若模型尚未有「防火區劃面積」方案，請先至 Revit 功能區【建築 → 房間與面積 ▼ → 面積與體積計算 → 面積配置】新增「防火區劃面積」，再回來建立明細表與配色方案（共用參數可先行綁定）。"/>
+        <Border x:Name="BoxMissingSchemeHint" Visibility="Collapsed" Background="#FEF3C7" BorderBrush="#F59E0B" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,7,0,0">
+          <TextBlock TextWrapping="Wrap" Foreground="#92400E" FontSize="11.5"
+                     Text="提醒：因 Revit API 規範無法由程式從零建立全新 AreaScheme，若模型尚未有「防火區劃面積」方案，請先至 Revit 功能區【建築 → 房間與面積 ▼ → 面積與體積計算 → 面積配置】新增「防火區劃面積」，再回來自動產生平面圖、明細表、配色與建照計算式。"/>
         </Border>
       </StackPanel>
     </Border>
 
     <!-- Options -->
-    <Border Grid.Row="2" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,12">
-      <StackPanel>
-        <TextBlock Text="二、勾選欲寫入之標準底盤項目（將於單一 Transaction 內完成）" FontWeight="Bold" FontSize="13" Foreground="#0F172A" Margin="0,0,0,8"/>
-        <CheckBox x:Name="ChkBindParams" IsChecked="True" Margin="0,0,0,6"
-                  Content="綁定 3 項標準共用參數至 Areas（防火區劃類型、防火區劃棟別、豎道群組編號）"/>
-        <CheckBox x:Name="ChkCreateSchedule" IsChecked="True" Margin="0,0,0,6"
-                  Content="建立 4 層排序標準面積明細表「防火區劃面積明細表」（棟別 → 樓層 → 類型 → 名稱）"/>
-        <CheckBox x:Name="ChkConfigureColor" IsChecked="True" Margin="0,0,0,6"
-                  Content="建立／設定標準 3 類填滿配色「防火區劃標準配色」（C: 鋼 150 / A: 對角交叉 3mm 180 / B: 單色 160）"/>
-        <CheckBox x:Name="ChkApplyViews" IsChecked="True" Margin="20,0,0,0"
-                  Content="同時將「防火區劃標準配色」套用至既有之防火區劃平面視圖（若視圖樣板未鎖定）"/>
-      </StackPanel>
+    <Border Grid.Row="2" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,10" MaxHeight="275">
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+          <TextBlock Text="二、勾選欲寫入之標準底盤與建照計算式項目（將於單一 Transaction 內完成）" FontWeight="Bold" FontSize="13" Foreground="#0F172A" Margin="0,0,0,7"/>
+
+          <CheckBox x:Name="ChkBindParams" IsChecked="True" Margin="0,0,0,5"
+                    Content="1. 綁定 3 項標準共用參數至 Areas（防火區劃類型、防火區劃棟別、豎道群組編號）"/>
+
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+            <CheckBox x:Name="ChkCreateAreaPlans" IsChecked="True" VerticalAlignment="Center"
+                      Content="2. 批次補建缺少的「防火區劃面積」平面視圖，預設比例 1:"/>
+            <ComboBox x:Name="CboViewScale" Width="76" Height="24" Margin="6,0,10,0" SelectedIndex="1">
+              <ComboBoxItem Content="200" Tag="200"/>
+              <ComboBoxItem Content="300" Tag="300"/>
+              <ComboBoxItem Content="400" Tag="400"/>
+            </ComboBox>
+            <Button x:Name="BtnSelectAllLevels" Content="全選缺層" Click="BtnSelectAllLevels_Click" Height="23" Padding="8,0" Margin="0,0,4,0" FontSize="11" Background="#E2E8F0" BorderThickness="0" Cursor="Hand"/>
+            <Button x:Name="BtnClearLevels" Content="取消全選" Click="BtnClearLevels_Click" Height="23" Padding="8,0" FontSize="11" Background="#E2E8F0" BorderThickness="0" Cursor="Hand"/>
+          </StackPanel>
+
+          <Border x:Name="BoxMissingLevels" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="8,5" Margin="20,0,0,6" MaxHeight="72" Background="#F8FAFC">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <ItemsControl x:Name="ListMissingLevels">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel/>
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <CheckBox Content="{Binding DisplayText}" IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,2,14,2" FontSize="11.5"/>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Border>
+
+          <CheckBox x:Name="ChkCreateCompactTag" IsChecked="True" Margin="0,0,0,5"
+                    Content="3. 建立精簡區域標籤「防火區劃標籤」（僅顯示區劃編碼 Name，關閉 Area / Number 免壓字）"/>
+
+          <CheckBox x:Name="ChkCreateSchedule" IsChecked="True" Margin="0,0,0,5"
+                    Content="4. 建立 4 層排序標準面積明細表「防火區劃面積明細表」（棟別 → 樓層 → 類型 → 名稱）"/>
+
+          <CheckBox x:Name="ChkConfigureColor" IsChecked="True" Margin="0,0,0,4"
+                    Content="5. 建立／設定 3 類標準填滿配色「防火區劃標準配色」（C: 鋼 150 / A: 對角交叉 3mm 180 / B: 單色 160）"/>
+          <CheckBox x:Name="ChkApplyViews" IsChecked="True" Margin="22,0,0,5"
+                    Content="同時套用至既有防火區劃平面視圖（若樣板未鎖定）"/>
+
+          <CheckBox x:Name="ChkCreateViewTemplate" IsChecked="True" Margin="0,0,0,4"
+                    Content="6. 建立／更新標準視圖樣板「防火區劃面積圖」（HLR、粗略、隱藏〈區域邊界〉、解鎖比例／方位／範圍框）"/>
+          <CheckBox x:Name="ChkApplyTemplate" IsChecked="True" Margin="22,0,0,5"
+                    Content="自動套用樣板至尚未指定樣板之防火區劃平面視圖"/>
+
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+            <CheckBox x:Name="ChkCreatePureLegend" IsChecked="True" VerticalAlignment="Center"
+                      Content="7. 建立純 Revit 圖例視圖「防火區劃圖 標示」（3 類 2:1 標準色塊）"/>
+            <CheckBox x:Name="ChkOverwriteLegend" IsChecked="False" VerticalAlignment="Center" Margin="14,0,0,0"
+                      Content="若已存在則重繪覆寫"/>
+          </StackPanel>
+
+          <CheckBox x:Name="ChkCreateRegulationView" IsChecked="True" Margin="0,0,0,5"
+                    Content="8. 建立／更新「防火區劃法規與計算式檢討」視圖（§79/§79-1/§79-2/§79-3/§83/§85/§86/§242＋豎道跨層展開計算式＋各層總式）"/>
+
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+            <CheckBox x:Name="ChkWriteFloorFormulas" IsChecked="True" VerticalAlignment="Center"
+                      Content="9. 自動產生／原地更新各層平面計算式與檢討文字（TextNote），格式："/>
+            <ComboBox x:Name="CboFormulaStyle" Width="270" Height="24" Margin="6,0,0,0" SelectedIndex="0">
+              <ComboBoxItem Content="建照詳列計算式（長×寬＋撒水折半＋逐層展開）" Tag="permit_detailed"/>
+              <ComboBoxItem Content="舊案 A0-08 精簡摘要式（區間＋合計計算式）" Tag="a008_compact"/>
+            </ComboBox>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
     </Border>
 
     <!-- Label -->
-    <TextBlock Grid.Row="3" Text="三、執行日誌" FontWeight="Bold" FontSize="13" Foreground="#0F172A" Margin="0,0,0,6"/>
+    <TextBlock Grid.Row="3" Text="三、執行日誌" FontWeight="Bold" FontSize="13" Foreground="#0F172A" Margin="0,0,0,5"/>
 
     <!-- Log output -->
     <TextBox Grid.Row="4" x:Name="TxtLogs" IsReadOnly="True" AcceptsReturn="True"
@@ -90,12 +177,12 @@
              BorderBrush="#CBD5E1" Background="White"/>
 
     <!-- Footer Buttons -->
-    <DockPanel Grid.Row="5" Margin="0,12,0,0">
-      <TextBlock Text="注意：此作業將修改目前 Revit 模型，可透過 Ctrl+Z (Undo) 復原。" VerticalAlignment="Center" Foreground="#64748B" FontSize="11"/>
+    <DockPanel Grid.Row="5" Margin="0,10,0,0">
+      <TextBlock Text="注意：此作業將於單一 Revit Transaction 修改目前模型，完成後可隨時以 Ctrl+Z (Undo) 復原。" VerticalAlignment="Center" Foreground="#64748B" FontSize="11"/>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" DockPanel.Dock="Right">
         <Button Content="關閉" Click="BtnClose_Click" Width="90" Height="34" Margin="0,0,8,0"
                 Background="#E2E8F0" Foreground="#0F172A" BorderThickness="0" Cursor="Hand"/>
-        <Button x:Name="BtnExecuteSetup" Content="✓ 確認並執行底盤建置" Click="BtnExecuteSetup_Click"
+        <Button x:Name="BtnExecuteSetup" Content="✓ 確認並執行標準底盤與計算式建置" Click="BtnExecuteSetup_Click"
                 Padding="16,0" Height="34" Background="#0284C7" Foreground="White" FontWeight="Bold" BorderThickness="0" Cursor="Hand"/>
       </StackPanel>
     </DockPanel>

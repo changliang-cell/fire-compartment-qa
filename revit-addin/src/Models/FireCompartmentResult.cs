@@ -35,6 +35,12 @@ namespace FireCompartmentQA.Models
         public string ParameterSummary { get; set; } = "";
     }
 
+    public class AreaBoundaryLoopSnapshot
+    {
+        public List<double[]> PointsMm { get; set; } = new List<double[]>();
+        public bool HasNonLinearEdge { get; set; }
+    }
+
     public class FireAreaSnapshot
     {
         public long ElementId { get; set; }
@@ -47,6 +53,7 @@ namespace FireCompartmentQA.Models
         public double AreaSqm { get; set; }
         public bool IsPlaced { get; set; }
         public long ViewId { get; set; }
+        public List<AreaBoundaryLoopSnapshot> BoundaryLoops { get; set; } = new List<AreaBoundaryLoopSnapshot>();
     }
 
     public class FireTextNoteSnapshot
@@ -90,8 +97,11 @@ namespace FireCompartmentQA.Models
         public Dictionary<string, double> ReferenceFloorTotalsSqm { get; set; } = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         public int TotalFireDoorCount { get; set; }
         public List<long> FireDoorsMissingRating { get; set; } = new List<long>();
+        public int SmokeDoorsCheckedCount { get; set; }
+        public List<long> SmokeDoorsMissingMarking { get; set; } = new List<long>();
         public List<FireTextNoteSnapshot> TextNotes { get; set; } = new List<FireTextNoteSnapshot>();
         public bool MissingPureLegendView { get; set; }
+        public bool HasRegulationFormulaLegendView { get; set; }
         public List<FireAreaPlanViewSnapshot> AreaPlanViews { get; set; } = new List<FireAreaPlanViewSnapshot>();
         public bool RunDoorCheck { get; set; } = true;
         public bool RunDrawingCheck { get; set; } = true;
@@ -150,6 +160,78 @@ namespace FireCompartmentQA.Models
 
         [JsonProperty("fireDoorCheckedCount")]
         public int FireDoorCheckedCount { get; set; }
+
+        [JsonProperty("formulaDecomposedCount")]
+        public int FormulaDecomposedCount { get; set; }
+
+        [JsonProperty("formulaTotalCount")]
+        public int FormulaTotalCount { get; set; }
+
+        [JsonProperty("formulaMismatchCount")]
+        public int FormulaMismatchCount { get; set; }
+    }
+
+    public class AreaFormulaItem
+    {
+        [JsonProperty("elementId")]
+        public long ElementId { get; set; }
+
+        [JsonProperty("building")]
+        public string Building { get; set; } = "";
+
+        [JsonProperty("level")]
+        public string Level { get; set; } = "";
+
+        [JsonProperty("name")]
+        public string Name { get; set; } = "";
+
+        [JsonProperty("classCode")]
+        public string ClassCode { get; set; } = "";
+
+        [JsonProperty("compartmentType")]
+        public string CompartmentType { get; set; } = "";
+
+        [JsonProperty("comments")]
+        public string Comments { get; set; } = "";
+
+        [JsonProperty("shapeType")]
+        public string ShapeType { get; set; } = "";
+
+        [JsonProperty("geometricFormula")]
+        public string GeometricFormula { get; set; } = "";
+
+        [JsonProperty("formulaAreaSqm")]
+        public double FormulaAreaSqm { get; set; }
+
+        [JsonProperty("modelAreaSqm")]
+        public double ModelAreaSqm { get; set; }
+
+        [JsonProperty("deltaSqm")]
+        public double DeltaSqm { get; set; }
+
+        [JsonProperty("isDecomposed")]
+        public bool IsDecomposed { get; set; }
+
+        [JsonProperty("withinTolerance")]
+        public bool WithinTolerance { get; set; } = true;
+
+        [JsonProperty("undecomposedReason")]
+        public string UndecomposedReason { get; set; } = "";
+
+        [JsonProperty("sprinklerFormula")]
+        public string SprinklerFormula { get; set; } = "";
+
+        [JsonProperty("regulatoryFormula")]
+        public string RegulatoryFormula { get; set; } = "";
+
+        [JsonProperty("codeArticle")]
+        public string CodeArticle { get; set; } = "";
+
+        [JsonProperty("status")]
+        public string Status { get; set; } = "PASS";
+
+        [JsonProperty("viewId")]
+        public long ViewId { get; set; }
     }
 
     public class FireIssueItem
@@ -248,6 +330,12 @@ namespace FireCompartmentQA.Models
         [JsonProperty("status")]
         public string Status { get; set; } = "PASS";
 
+        [JsonProperty("calculationFormula")]
+        public string CalculationFormula { get; set; } = "";
+
+        [JsonProperty("areaListFormula")]
+        public string AreaListFormula { get; set; } = "";
+
         [JsonIgnore]
         public string CDisplay
         {
@@ -295,6 +383,15 @@ namespace FireCompartmentQA.Models
 
         [JsonProperty("status")]
         public string Status { get; set; } = "PASS";
+
+        [JsonProperty("spaceDescription")]
+        public string SpaceDescription { get; set; } = "";
+
+        [JsonProperty("compactFormula")]
+        public string CompactFormula { get; set; } = "";
+
+        [JsonProperty("detailedFormula")]
+        public string DetailedFormula { get; set; } = "";
 
         [JsonProperty("elementIds")]
         public List<long> ElementIds { get; set; } = new List<long>();
@@ -352,5 +449,11 @@ namespace FireCompartmentQA.Models
 
         [JsonProperty("reconciliations")]
         public List<ReconciliationRow> Reconciliations { get; set; } = new List<ReconciliationRow>();
+
+        [JsonProperty("formulaItems")]
+        public List<AreaFormulaItem> FormulaItems { get; set; } = new List<AreaFormulaItem>();
+
+        [JsonProperty("permitFormulaReportText")]
+        public string PermitFormulaReportText { get; set; } = "";
     }
 }

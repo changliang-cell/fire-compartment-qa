@@ -139,7 +139,7 @@ namespace FireCompartmentQA.Engine
                 Rows = new List<object[]>
                 {
                     new object[] { "專案名稱", meta.DocumentTitle, "目前開啟之 Revit 模型" },
-                    new object[] { "法規規則檔", meta.ProfileName, "台灣《建築技術規則》§79 / §79-1 / §79-2 / §79-3" },
+                    new object[] { "法規規則檔", meta.ProfileName, "台灣《建築技術規則》§79 / §79-1 / §79-2 / §79-3 / §83 / §86" },
                     new object[] { "火區面積方案", meta.FireSchemeName, "標準 Area Scheme" },
                     new object[] { "執照參考面積方案", string.IsNullOrEmpty(meta.ReferenceSchemeName) ? "未指定" : meta.ReferenceSchemeName, "跨方案對帳基準" },
                     new object[] { "產出時間", meta.GeneratedAt, "耗時 " + meta.ElapsedMs + " ms（純唯讀、零模型修改）" },
@@ -150,7 +150,9 @@ namespace FireCompartmentQA.Engine
                     new object[] { "BLOCKER (禁止出圖)", summary.BlockerCount, "須全數清零始得發圖" },
                     new object[] { "WARNING (須複核)", summary.WarningCount, "須設計工程師複核簽認" },
                     new object[] { "INFO (建議優化)", summary.InfoCount, "命名與製圖整潔建議" },
-                    new object[] { "防火門窗盤點數", summary.FireDoorCheckedCount, "§76 Fire Rating 參數檢核" }
+                    new object[] { "防火門窗盤點數", summary.FireDoorCheckedCount, "§76 / §79-2 / §242 Fire Rating 與遮煙檢核" },
+                    new object[] { "幾何算式可拆解筆數", summary.FormulaDecomposedCount + " / " + summary.FormulaTotalCount, "矩形／三角形／梯形／正交分解／內環扣除" },
+                    new object[] { "計算式對帳異常數", summary.FormulaMismatchCount, "算式面積與實測面積誤差超限筆數" }
                 }
             };
 
@@ -196,7 +198,7 @@ namespace FireCompartmentQA.Engine
                 floorRows.Add(new object[]
                 {
                     f.Building, f.Level, f.CCount, f.CAreaSqm, f.CMaxAreaSqm,
-                    f.ACount, f.AAreaSqm, f.BCount, f.BAreaSqm, f.TotalAreaSqm, f.Status
+                    f.ACount, f.AAreaSqm, f.BCount, f.BAreaSqm, f.TotalAreaSqm, f.Status, f.CalculationFormula
                 });
             }
 
@@ -216,7 +218,8 @@ namespace FireCompartmentQA.Engine
                     new ColumnSpec("B類區數", 10),
                     new ColumnSpec("B類面積(m²)", 14),
                     new ColumnSpec("合計面積(m²)", 14),
-                    new ColumnSpec("狀態", 12)
+                    new ColumnSpec("狀態", 12),
+                    new ColumnSpec("本層面積計算式", 48)
                 },
                 Rows = floorRows
             };
@@ -228,7 +231,8 @@ namespace FireCompartmentQA.Engine
                 {
                     s.Building, s.ShaftGroup, s.LevelCount, s.LevelsText,
                     s.CumulativeAreaSqm, s.LimitSqm, s.UtilizationPct,
-                    s.IsIsolatedSingleFloor ? "是" : "否", s.Status
+                    s.IsIsolatedSingleFloor ? "是" : "否", s.Status,
+                    s.SpaceDescription, s.DetailedFormula
                 });
             }
 
@@ -241,14 +245,51 @@ namespace FireCompartmentQA.Engine
                     new ColumnSpec("棟別", 16),
                     new ColumnSpec("豎道群組編號", 18),
                     new ColumnSpec("貫穿層數", 10),
-                    new ColumnSpec("涵蓋樓層", 28),
+                    new ColumnSpec("涵蓋樓層", 26),
                     new ColumnSpec("累計面積(m²)", 15),
                     new ColumnSpec("法規上限(m²)", 15),
                     new ColumnSpec("使用率(%)", 12),
                     new ColumnSpec("單層孤立", 12),
-                    new ColumnSpec("狀態", 12)
+                    new ColumnSpec("狀態", 12),
+                    new ColumnSpec("空間說明", 24),
+                    new ColumnSpec("逐層展開計算式(建照詳列)", 56)
                 },
                 Rows = shaftRows
+            };
+
+            List<object[]> formulaRows = new List<object[]>();
+            foreach (AreaFormulaItem fi in (result.FormulaItems ?? new List<AreaFormulaItem>()))
+            {
+                formulaRows.Add(new object[]
+                {
+                    fi.Building, fi.Level, fi.Name, fi.ClassCode, fi.Comments,
+                    fi.ShapeType, fi.GeometricFormula, fi.FormulaAreaSqm, fi.ModelAreaSqm,
+                    fi.DeltaSqm, fi.SprinklerFormula, fi.RegulatoryFormula, fi.CodeArticle, fi.Status
+                });
+            }
+
+            SheetSpec sheet4 = new SheetSpec
+            {
+                Name = "建照面積計算式清冊",
+                RowSeverityColIndex = 13,
+                Columns = new List<ColumnSpec>
+                {
+                    new ColumnSpec("棟別", 14),
+                    new ColumnSpec("樓層", 12),
+                    new ColumnSpec("區劃編碼", 14),
+                    new ColumnSpec("分類", 8),
+                    new ColumnSpec("空間用途(備註)", 24),
+                    new ColumnSpec("形狀判別", 16),
+                    new ColumnSpec("幾何詳列計算式(m)", 36),
+                    new ColumnSpec("算式面積(m²)", 14),
+                    new ColumnSpec("實測面積(m²)", 14),
+                    new ColumnSpec("對帳差(m²)", 12),
+                    new ColumnSpec("撒水折半計算式", 26),
+                    new ColumnSpec("法規檢討計算式", 44),
+                    new ColumnSpec("法規依據", 26),
+                    new ColumnSpec("判定", 12)
+                },
+                Rows = formulaRows
             };
 
             List<object[]> reconRows = new List<object[]>();
@@ -260,7 +301,7 @@ namespace FireCompartmentQA.Engine
                 });
             }
 
-            SheetSpec sheet4 = new SheetSpec
+            SheetSpec sheet5 = new SheetSpec
             {
                 Name = "執照面積對帳表",
                 RowSeverityColIndex = 5,
@@ -277,7 +318,7 @@ namespace FireCompartmentQA.Engine
                 Rows = reconRows
             };
 
-            return new List<SheetSpec> { sheet0, sheet1, sheet2, sheet3, sheet4 };
+            return new List<SheetSpec> { sheet0, sheet1, sheet2, sheet3, sheet4, sheet5 };
         }
 
         private static void WriteWorkbook(string filePath, List<SheetSpec> sheets)

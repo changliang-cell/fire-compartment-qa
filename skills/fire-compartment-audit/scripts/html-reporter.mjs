@@ -79,7 +79,7 @@ export function renderFireHtml(result) {
 <div class="container">
   <div class="header">
     <div>
-      <h1>建築防火區劃法規與圖面 QA 檢核儀表板（§79 / §79-1 / §79-2 / §79-3）</h1>
+      <h1>建築防火區劃法規與圖面 QA 檢核儀表板（§79 / §79-1 / §79-2 / §79-3 / §83）</h1>
       <div class="meta-line">
         <span>專案：<strong>${escapeHtml(meta.documentTitle || '-')}</strong></span>
         <span>規則檔：<strong>${escapeHtml(meta.profileName || '-')}</strong></span>
@@ -104,6 +104,7 @@ export function renderFireHtml(result) {
     <button class="tab-btn active" data-tab="issues">待修正清單 (<span id="issueCnt">0</span>)</button>
     <button class="tab-btn" data-tab="floors">分棟分層面積總表 (${(result.floorSummaries || []).length})</button>
     <button class="tab-btn" data-tab="shafts">垂直豎道跨層累計 (${(result.shaftSummaries || []).length})</button>
+    <button class="tab-btn" data-tab="formulas">建照面積計算式清冊 (${(result.formulaItems || []).length})</button>
     <button class="tab-btn" data-tab="recon">執照面積對帳表 (${(result.reconciliations || []).length})</button>
   </div>
 
@@ -117,11 +118,21 @@ export function renderFireHtml(result) {
   </div>
 
   <div id="tab-floors" class="tab-pane">
-    <div class="table-wrap"><table><thead><tr><th>棟別</th><th>樓層</th><th>C 類數 / 面積 (m²)</th><th>C 類最大 (m²)</th><th>A 類數 / 面積 (m²)</th><th>B 類數 / 面積 (m²)</th><th>總面積 (m²)</th><th>狀態</th></tr></thead><tbody id="tbFloors"></tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>棟別</th><th>樓層</th><th>C 類數 / 面積 (m²)</th><th>C 類最大 (m²)</th><th>A 類數 / 面積 (m²)</th><th>B 類數 / 面積 (m²)</th><th>總面積 (m²)</th><th>本層面積計算式</th><th>狀態</th></tr></thead><tbody id="tbFloors"></tbody></table></div>
   </div>
 
   <div id="tab-shafts" class="tab-pane">
-    <div class="table-wrap"><table><thead><tr><th>棟別</th><th>豎道群組編號</th><th>貫穿層數</th><th>涵蓋樓層</th><th>累計面積 (m²)</th><th>法規上限 (m²)</th><th>使用率</th><th>單層孤立</th><th>狀態</th></tr></thead><tbody id="tbShafts"></tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>棟別</th><th>豎道群組編號</th><th>空間說明</th><th>層數</th><th>涵蓋樓層</th><th>累計面積 (m²)</th><th>法規上限 (m²)</th><th>使用率</th><th>單層孤立</th><th>逐層展開計算式 (§79-2)</th><th>狀態</th></tr></thead><tbody id="tbShafts"></tbody></table></div>
+  </div>
+
+  <div id="tab-formulas" class="tab-pane">
+    <div class="toolbar">
+      <input type="text" id="qFormulaSearch" placeholder="搜尋區劃編碼、空間用途、形狀或計算式...">
+      <select id="qFormulaFloor"><option value="">全部樓層</option></select>
+      <select id="qFormulaClass"><option value="">全部分類</option><option value="C">C 類</option><option value="A">A 類</option><option value="B">B 類</option></select>
+      <button id="btnCopyFormula" type="button" style="padding:7px 14px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-weight:700;cursor:pointer;font-family:inherit">複製純文字計算式</button>
+    </div>
+    <div class="table-wrap"><table><thead><tr><th>棟別</th><th>樓層</th><th>區劃編碼</th><th>類</th><th>空間用途</th><th>形狀</th><th>幾何詳列計算式 (m)</th><th>算式面積</th><th>實測面積</th><th>差值</th><th>撒水折半計算式</th><th>法規檢討計算式</th><th>狀態</th></tr></thead><tbody id="tbFormulas"></tbody></table></div>
   </div>
 
   <div id="tab-recon" class="tab-pane">
@@ -182,14 +193,62 @@ export function renderFireHtml(result) {
     '<td class="num">' + f.aCount + ' 區 / ' + f.aAreaSqm.toFixed(2) + '</td>' +
     '<td class="num">' + f.bCount + ' 區 / ' + f.bAreaSqm.toFixed(2) + '</td>' +
     '<td class="num"><strong>' + f.totalAreaSqm.toFixed(2) + '</strong></td>' +
+    '<td class="mono">' + esc(f.calculationFormula || '') + '</td>' +
     '<td>' + pill(f.status) + '</td></tr>').join('');
 
   document.getElementById('tbShafts').innerHTML = (DATA.shaftSummaries || []).map(s => '<tr>' +
     '<td>' + esc(s.building) + '</td><td class="mono"><strong>' + esc(s.shaftGroup) + '</strong></td>' +
+    '<td>' + esc(s.spaceDescription || '-') + '</td>' +
     '<td class="num">' + s.levelCount + '</td><td>' + esc(s.levelsText) + '</td>' +
     '<td class="num"><strong>' + s.cumulativeAreaSqm.toFixed(2) + '</strong></td>' +
     '<td class="num">' + s.limitSqm.toFixed(0) + '</td><td class="num">' + s.utilizationPct.toFixed(1) + '%</td>' +
-    '<td>' + (s.isIsolatedSingleFloor ? '是' : '否') + '</td><td>' + pill(s.status) + '</td></tr>').join('');
+    '<td>' + (s.isIsolatedSingleFloor ? '是' : '否') + '</td>' +
+    '<td class="mono">' + esc(s.detailedFormula || s.compactFormula || '') + '</td>' +
+    '<td>' + pill(s.status) + '</td></tr>').join('');
+
+  const fFloorSel = document.getElementById('qFormulaFloor');
+  [...new Set((DATA.formulaItems || []).map(x => x.level))].forEach(lv => {
+    const o = document.createElement('option'); o.value = lv; o.textContent = lv; fFloorSel.appendChild(o);
+  });
+  function drawFormulas() {
+    const q = document.getElementById('qFormulaSearch').value.trim().toLowerCase();
+    const fl = fFloorSel.value;
+    const cl = document.getElementById('qFormulaClass').value;
+    const list = (DATA.formulaItems || []).filter(f => {
+      if (fl && f.level !== fl) return false;
+      if (cl && f.classCode !== cl) return false;
+      if (q) {
+        const h = [f.building, f.level, f.name, f.comments, f.shapeType, f.geometricFormula, f.regulatoryFormula].join(' ').toLowerCase();
+        if (!h.includes(q)) return false;
+      }
+      return true;
+    });
+    document.getElementById('tbFormulas').innerHTML = list.map(f => '<tr>' +
+      '<td>' + esc(f.building) + '</td><td class="mono"><strong>' + esc(f.level) + '</strong></td>' +
+      '<td class="mono"><strong>' + esc(f.name) + '</strong></td><td class="mono">' + esc(f.classCode) + '</td>' +
+      '<td>' + esc(f.comments || '-') + '</td><td>' + esc(f.shapeType) + '</td>' +
+      '<td class="mono">' + esc(f.geometricFormula) + '</td>' +
+      '<td class="num">' + Number(f.formulaAreaSqm || 0).toFixed(2) + '</td>' +
+      '<td class="num"><strong>' + Number(f.modelAreaSqm || 0).toFixed(2) + '</strong></td>' +
+      '<td class="num">' + Number(f.deltaSqm || 0).toFixed(3) + '</td>' +
+      '<td class="mono">' + esc(f.sprinklerFormula || '') + '</td>' +
+      '<td class="mono">' + esc(f.regulatoryFormula || '') + '</td>' +
+      '<td>' + pill(f.status) + '</td></tr>').join('');
+  }
+  document.getElementById('qFormulaSearch').addEventListener('input', drawFormulas);
+  fFloorSel.addEventListener('change', drawFormulas);
+  document.getElementById('qFormulaClass').addEventListener('change', drawFormulas);
+  drawFormulas();
+
+  document.getElementById('btnCopyFormula').addEventListener('click', () => {
+    const txt = DATA.permitFormulaReportText || '';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => alert('已複製全案建照面積計算式總表！'));
+    } else {
+      const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+      alert('已複製全案建照面積計算式總表！');
+    }
+  });
 
   document.getElementById('tbRecon').innerHTML = (DATA.reconciliations || []).map(r => '<tr>' +
     '<td class="mono"><strong>' + esc(r.level) + '</strong></td>' +

@@ -1,98 +1,84 @@
-# 防火區劃八大檢核項目（`FC-01` ~ `FC-08`）與跨表對帳規格
+# 防火區劃自動化檢核項清單 (`FC-01` ~ `FC-08`) 與公式驗證規則
 
-本文件定義 `FireCompartmentQA` Revit 外掛與 `scripts/fire-audit-engine.mjs` 所執行之八組確定性檢核規則、嚴重度判定邏輯與修正路線圖。
-
----
-
-## `FC-01`｜面積方案、共用參數與幾何健康（Foundation & Health）
-
-| 檢核碼 | 條件與公式 | 嚴重度 | 建議處置 |
-|---|---|---|---|
-| `FC-01-SCHEME` | 模型內找不到符合 `areaSchemeNamePatterns` 之 `AreaScheme` | `BLOCKER` | 至 Revit「面積與體積計算 → 面積配置」建立 `防火區劃面積`（註：Revit API 無法從零建立全新 `AreaScheme`，必須於介面建立） |
-| `FC-01-PARAM` | 缺少任一標準共用參數綁定（`防火區劃類型` / `防火區劃棟別` / `豎道群組編號`）於 `OST_Areas` | `WARNING` | 點擊「防火區劃 底盤建置」按鈕自動綁定 `FireCompartment_SharedParams.txt` |
-| `FC-01-ALIAS` | 使用舊案參數名 `空間類型` 替代 `防火區劃類型` | `INFO` | 引擎已自動相容讀取，建議逐步整併為標準參數 `防火區劃類型` |
-| `FC-01-UNPLACED` | 火區 `Area` 未圍閉、冗餘重疊或 `Area <= 0 m²` | `BLOCKER` | 檢查 `<區域邊界>` 是否斷開或存在多餘重疊 Area，確認「先建新線、再刪舊線」後清理無效 Area |
-| `FC-01-TYPO` | `防火區劃類型` 出現 `垂直束道` 或 `垂直數道` 等常見錯字 | `BLOCKER` | 立即更正為標準值 `垂直豎道區劃`（否則明細表與配色無法歸類） |
-| `FC-01-UNKNOWN-TYPE` | `防火區劃類型` 空白或不在 `A / B / C` 標準詞彙與別名表內 | `BLOCKER` | 依空間性質填入三種標準類型之一 |
+> 所有檢核項目皆於唯讀快照上運算（C# `FireRuleEvaluator` 與 Node.js `fire-audit-engine.mjs` 雙引擎同規實作），保證 **0 Revit Transaction**。
 
 ---
 
-## `FC-02`｜§79 C 類「一小時防火時效」水平面積上限與 11F+ 高層檢討
+## 一、`schemaVersion: "1.1"` 規則設定結構重點
 
-- **有效上限計算**：
-  - `effectiveLimit = generalLimitSqm * (sprinklerDoublingEnabled ? sprinklerMultiplier : 1.0)`
-  - 預設嚴格基準：`1,500 m²`（90% 預警 `1,350 m²`）；撒水基準：`3,000 m²`（90% 預警 `2,700 m²`）。
-  - 11F+ 高層基準：`highRiseLimit = limitNonCombustibleSqm (500 m²) * (highRiseRules.sprinklerDoubling ? sprinklerMultiplier : 1.0)`。
+規則檔案位於 `skills/fire-compartment-audit/rules/`（與 `revit-addin/dist/rules/` 同步），包含 `tw-fire-strict-1500.preset.json`、`tw-fire-sprinkler-3000.preset.json`、`project-fire-profile.template.json`：
 
-| 檢核碼 | 條件與公式 | 嚴重度 | 法規依據 | 建議處置 |
-|---|---|---|---|---|
-| `FC-02-OVER` | `C` 類單區 `areaSqm > effectiveLimit` | `BLOCKER` | §79 | 沿實體 1hr 防火牆＋60A/60B 防火門或防火捲門切割為 `C1, C2` |
-| `FC-02-WARN` | `effectiveLimit * warnRatio <= areaSqm <= effectiveLimit` | `WARNING` | §79 | 面積已達 90% 上限（例如 ≥ 1,350 m²），複核細設修改空間是否足夠 |
-| `FC-02-HIGHRISE` | `highRiseRules.enabled == true` 且 `floorNumber >= 11`（不含屋突 R1F/RF）且 `areaSqm > highRiseLimit` | `WARNING` | §79 第 2 項 / §242 | 確認本層室內裝修等級（100/200/500 m²，撒水加倍）或法規例外依據 |
-| `FC-02-MICRO` | 同棟同層 `C` 類區劃數 ≥ 6 且均面積 `< 150 m²` | `INFO` | 製圖整併原則 | 檢查是否把一般室內房間直接當作防火區劃；無實體防火牆阻隔之鄰接房間應整併計算 |
+- `highRiseRules`（**§83**）：支援 `floorThreshold`（預設 11）、`occupancyGroup`（`"general"` / `"H-2"`）、`finishGrade`（`"general"` / `"nonCombustibleAbove120cm"` / `"nonCombustibleAll"`）、`limitH2UnfinishedSqm`（200）、`limitH2FlameRetardantSqm`（400）、`sprinklerDoubling`。
+- `kitchenKeywords`（**§86 第 2 款**）：偵測 B-3 商業廚房／中央廚房是否單獨劃設為獨立 1 小時防火區劃。
+- `fireDoorCheck`（**§76 / §79-2 / §242**）：除檢查一般防火門等級標示，另設 `smokeCheckEnabled`、`smokeLocationPattern`（昇降機／電梯／安全梯／排煙／管道間／檢修門）、`smokeRatingPattern`（遮煙／smoke／60A／F60A／60B／F60B）。
+- `formulaStandards`：控制小數位數（`decimals: 2`）、共線/直角角度容差（`angleToleranceDeg: 1.0`）、算式與實測面積對帳容差（`areaToleranceSqm: 0.05`）、單位（`m²`）、正交水平條矩形拆解（`enableOrthogonalDecomposition: true`）、內環扣除（`includeInnerLoopDeduction: true`）與預設格式（`defaultFormulaStyle: "permit_detailed"`）。
 
 ---
 
-## `FC-03`｜§79-2 B 類「垂直豎道區劃」跨層累計與誤分類檢查
+## 二、`FC-01` ~ `FC-08` 完整檢核代碼表
 
-- **群組分組鍵**：`(Building || "未分棟") + "::" + (ShaftGroup || FallbackFromName)`。
+### `FC-01` Revit 底盤、共用參數與幾何健康
+| 代碼 | 嚴重度 | 說明 |
+| --- | --- | --- |
+| `FC-01-SCHEME` | `BLOCKER` | 模型找不到符合規則之防火區劃 `AreaScheme` |
+| `FC-01-PARAM` | `WARNING` | `OST_Areas` 缺少三項必要共用參數之綁定 |
+| `FC-01-ALIAS` | `INFO` | 模型使用了參數或分類別名（如「空間類型」而非「防火區劃類型」） |
+| `FC-01-UNPLACED` | `BLOCKER` | 未放置或面積 ≤ 0 之無效 Area（含未封閉邊界） |
+| `FC-01-TYPO` | `BLOCKER` | 分類或備註含錯字（如「垂直束道」「垂直數道」「垂直樹道」） |
+| `FC-01-UNKNOWN-TYPE` | `BLOCKER` | `防火區劃類型` 無法對應 C / A / B 任一標準分類 |
 
-| 檢核碼 | 條件與公式 | 嚴重度 | 法規依據 | 建議處置 |
-|---|---|---|---|---|
-| `FC-03-SUM-OVER` | 同群組跨層累計面積 `cumulativeAreaSqm >= verticalShaftMaxCumulativeSqm`（`1,500 m²`） | `BLOCKER` | §79-2 | 依 §79-2 檢討於井內適度層高設置 1hr 防火樓地板區劃分隔或縮減水平井道面積 |
-| `FC-03-SUM-WARN` | `verticalShaftMaxCumulativeSqm * warnRatio <= cumulativeAreaSqm < 1,500 m²` | `WARNING` | §79-2 | 豎道跨層累計達 90%（`≥ 1,350 m²`），確認是否尚有連通梯間或管道漏計 |
-| `FC-03-ISOLATED` | `flagSingleFloorIsolatedShaft == true` 且該 `(Building, ShaftGroup)` 僅出現於 1 個樓層 | `WARNING` | §79-2 | 確認是否為屋突單層空間／局部前室誤歸 `B` 類；非多層貫穿豎道應改列 `C` 類 |
-| `FC-03-NO-GROUP` | `B` 類面積未填寫 `豎道群組編號` | `WARNING` | §79-2 / SOP | 補齊 `豎道群組編號`（連通雙井應填相同群組如 `B22_23`）以確保跨層正確合計 |
+### `FC-02` C 類一般區劃與高層專章面積（§79 / §83）
+| 代碼 | 嚴重度 | 說明 |
+| --- | --- | --- |
+| `FC-02-OVER` | `BLOCKER` | C 類單區超過適用上限（嚴格 1,500 m²；撒水折半後等效 3,000 m²） |
+| `FC-02-WARN` | `WARNING` | C 類單區達上限 `90%`（`warnRatio`）以上預警 |
+| `FC-02-HIGHRISE` | `WARNING` | 11 層以上（§83）依 `occupancyGroup` + `finishGrade`（含撒水條件）超越對應上限（一般 100/200/500 m²；H-2 住宅 200/400 m²；撒水折半） |
+| `FC-02-MICRO` | `INFO` | 單層 C 類微碎區劃過多（`≥ 6` 區且平均面積 `≤ 150 m²`），建議評估合理整併 |
 
----
+### `FC-03` B 類垂直豎道跨層累計（§79-2）
+| 代碼 | 嚴重度 | 說明 |
+| --- | --- | --- |
+| `FC-03-SUM-OVER` | `BLOCKER` | 同一 `豎道群組編號` 跨層累計 `≥ 1,500 m²`（違反 `< 1,500`） |
+| `FC-03-SUM-WARN` | `WARNING` | 同一 `豎道群組編號` 跨層累計達 90%（`1,350 m²`）以上預警 |
+| `FC-03-ISOLATED` | `WARNING` | 僅出現於單一樓層之垂直豎道（疑似漏填 `豎道群組編號` 或他層漏畫） |
+| `FC-03-NO-GROUP` | `WARNING` | B 類豎道未填寫 `豎道群組編號` |
 
-## `FC-04`｜§79-1 A 類「停車空間／大空間自成區劃」與高火災負荷機電空間
+### `FC-04` 空間用途、B-3 廚房與高火災負荷檢查（§79-1 / §86）
+| 代碼 | 嚴重度 | 說明 |
+| --- | --- | --- |
+| `FC-04-KITCHEN` | `WARNING` | 備註／名稱含商業廚房關鍵字卻併入大型混合區劃，提醒依 **§86 第 2 款** 單獨 1 小時區劃並設耐燃一級裝修 |
+| `FC-04-HIGH-FIRE-LOAD` | `WARNING` | 變電室、受電室、發電機、儲油室、鍋爐等高火災負荷空間被包在大型區劃內，提醒單獨劃設防室 |
+| `FC-04-A-MISMATCH` | `WARNING` | 辦公、住宅、客房、廁所、會議室等誤列為 A 類大空間自成區劃 |
 
-| 檢核碼 | 條件與公式 | 嚴重度 | 法規依據 | 建議處置 |
-|---|---|---|---|---|
-| `FC-04-A-MISMATCH` | `A` 類 `Name`/`Comments` 包含辦公、客房、走廊、廁所等一般居室字樣且未含停車/車道/場館/廠房字樣 | `WARNING` | §79-1 | 非大空間特殊用途不得以 `A` 類規避 1,500 m² 限制，請核實建築設計圖 |
-| `FC-04-HIGH-FIRE-LOAD` | `C` 類大面積（`> 300 m²`）之 `Comments` 內含高火載關鍵字（變電、發電機、儲油、鍋爐、中央廚房、垃圾處理等） | `WARNING` | §79 / §79-3 | 確認該高火載機電／廚房空間是否已獨立設 1hr 防火牆及 60A/B 防火門並切出為獨立 `C` 區劃 |
+### `FC-05` 命名編碼標準與重複檢查
+| 代碼 | 嚴重度 | 說明 |
+| --- | --- | --- |
+| `FC-05-NAMING` | `WARNING` | Area 名稱不符各類正規表達式編碼規則 |
+| `FC-05-VERBOSE-NAME` | `INFO` | Area 名稱長度超過 `14` 字元，影響標籤清晰度 |
+| `FC-05-DUP-NAME` | `BLOCKER` | 同一樓層（及棟別）內出現重複 Area 名稱 |
 
----
+### `FC-06` 執照／建築樓地板面積跨方案對帳
+| 代碼 | 嚴重度 | 說明 |
+| --- | --- | --- |
+| `FC-06-MISSING-FLOOR` | `BLOCKER` | 參考執照面積方案有該樓層（≥ 10 m²），防火區劃方案卻漏繪（如屋突、夾層） |
+| `FC-06-DRIFT` | `WARNING` | 同樓層兩方案總面積差異超過 `maxAreaDiffSqm`（20 m²）與 `maxAreaDiffPercent`（2%） |
 
-## `FC-05`｜`A/B/C` 編碼格式、重複編號與備註清潔度
+### `FC-07` 防火門等級與遮煙性能檢討（§76 / §79-2 / §242）
+| 代碼 | 嚴重度 | 說明 |
+| --- | --- | --- |
+| `FC-07-DOOR-RATING` | `WARNING` | 防火門族群或實例名稱缺少明確時效／等級標示（如 `60A`、`F60A`、`F60B`） |
+| `FC-07-SMOKE-DOOR` | `WARNING` | 位於昇降機／電梯／安全梯／排煙／管道間檢修門之門窗缺少「遮煙」「smoke」「60A/F60A/60B/F60B」標示 |
 
-| 檢核碼 | 條件與公式 | 嚴重度 | 建議處置 |
-|---|---|---|---|
-| `FC-05-DUP-NAME` | 同棟同樓層存在兩個以上相同 `Name` 之防火區劃 Area | `BLOCKER` | 重新依序編碼，避免標籤與明細表對照混淆 |
-| `FC-05-NAMING` | `Name` 不符對應類型的 `C` / `A` / `B` 正規表達式 | `WARNING` | 建議調整為 `<前綴><C\|A\|B><序號>` 標準簡碼 |
-| `FC-05-VERBOSE-NAME` | `Name.Length > maxAreaNameLength`（預設 `14` 字元） | `INFO` | 將房間說明移入 `Comments`（備註），保持平面圖標籤精簡不重疊 |
-
----
-
-## `FC-06`｜執照／參考面積方案跨方案面積對帳（Reconciliation）
-
-若模型同時存在執照或樓地板參考面積方案（如 `建築樓地板面積`、`執照面積`、`總樓地板面積`、`Gross Building`）：
-
-| 檢核碼 | 條件與公式 | 嚴重度 | 建議處置 |
-|---|---|---|---|
-| `FC-06-MISSING-FLOOR` | 參考方案於某樓層面積 `> 10 m²`，但防火區劃方案於該樓層總面積 `== 0` | `BLOCKER` | 常見於屋突層（`R1F`/`R2F`/`RF`）或夾層漏繪防火區劃圖，立即補建該層 AreaPlan 與 Area |
-| `FC-06-DRIFT` | 同樓層 `|FireArea - RefArea| > maxAreaDiffSqm (20 m²)` 且 `diffPercent > maxAreaDiffPercent (2.0%)` | `WARNING` | 可能為平面變更後未更新防火區劃底圖，或陽台／戶外梯／挑空漏扣或錯計，請逐區覆核面積界線 |
-
----
-
-## `FC-07`｜§76 防火門窗標註完整度預檢
-
-| 檢核碼 | 條件與公式 | 嚴重度 | 建議處置 |
-|---|---|---|---|
-| `FC-07-DOOR-RATING` | 模型中類型或族群名稱含 `防火`、`60A`、`60B`、`F60` 之門窗實例，其 `Fire Rating`（防火時效）參數空白 | `WARNING` | 補齊門窗類型 `Fire Rating`（如 `F60A` / `F60B`），以利法規查核與門窗表連動 |
-
----
-
-## `FC-08`｜圖面視覺、圖例、標籤重疊與手打文字同步
-
-| 檢核碼 | 條件與公式 | 嚴重度 | 建議處置 |
-|---|---|---|---|
-| `FC-08-VIEW-TEMPLATE` | 屬於防火區劃方案之非樣板平面視圖未套用任何 `ViewTemplate` | `WARNING` | 套用標準 `防火區劃面積圖` 視圖樣板（HLR、Coarse） |
-| `FC-08-BOUNDARY-VIS` | 已放上圖紙之正式出圖火區平面視圖仍顯示 `<區域邊界>`（`OST_AreaSchemeLines`） | `WARNING` | 於視圖樣板隱藏 `<區域邊界>`，維持灰階填充輪廓整潔 |
-| `FC-08-COLORFILL` | 火區視圖未套用 `ColorFillScheme`，或配色參數非 `防火區劃類型`，或出現缺色／同色碰撞 | `WARNING` | 透過「底盤建置」或配色方案介面設定標準 3 類填滿與灰階 |
-| `FC-08-UNTAGGED` | 火區視圖上放置之有效 `Area` 數量大於該視圖 `AreaTag` 數量，存在漏標區劃 | `WARNING` | 補上 `防火區劃標籤`（僅顯示 Name） |
-| `FC-08-TAG-OVERLAP` | 同視圖兩枚 `AreaTag` 座標過近（圖紙空間換算 `< 3.5 mm`），核心區標籤互壓 | `WARNING` | 微調或拉開重疊標籤位置，避免列印字跡交疊無法辨識 |
-| `FC-08-NO-LEGEND` | 全模型缺乏名稱含 `防火區劃` 之純 Revit `Legend` 視圖 | `INFO` | 建立標準 `防火區劃圖 標示` 純圖例視圖（3 個 2:1 矩形色塊） |
-| `FC-08-TEXT-ELLIPSIS` | 火區圖面或圖紙內 `TextNote` 含有全形刪節號 `…`（`\u2026`） | `WARNING` | 改為半形點號 `......OK!`，避免部分 CAD/PDF 字型顯示 `?` |
-| `FC-08-TEXT-DRIFT` | `TextNote` 含面積加總字樣與 `㎡`/`m²` 數字，但該數字與同圖樓層明細表面積差距 `> 5 m²` | `WARNING` | 手打說明文字已與模型最新面積脫節，請同步更新（建議盡量以明細表呈現數據） |
+### `FC-08` 圖面標準、計算式對帳與出圖整潔度
+| 代碼 | 嚴重度 | 說明 |
+| --- | --- | --- |
+| `FC-08-FORMULA-MISMATCH` | `WARNING` | 幾何分解算式淨面積與 Revit 模型 `Area.Area` 誤差超過 `areaToleranceSqm`（0.05 m²） |
+| `FC-08-TEXT-ELLIPSIS` | `WARNING` | `TextNote` 含 `\u2026`（`…`）全形刪節號（應改用半形 `......`） |
+| `FC-08-TEXT-DRIFT` | `WARNING` | 圖面手寫 `TextNote` 樓層總面積與實際 Area 加總誤差超過 `5.0 m²` |
+| `FC-08-NO-LEGEND` | `INFO` | 尚未建立防火區劃圖例視圖 |
+| `FC-08-NO-FORMULA` | `INFO` | 尚未建立「防火區劃法規與計算式檢討」視圖，或平面視圖無計算式文字註記 |
+| `FC-08-VIEW-TEMPLATE` | `WARNING` | 防火區劃平面視圖未套用指定視圖樣板 |
+| `FC-08-BOUNDARY-VIS` | `WARNING` | `<區域邊界>`（`OST_AreaSchemeLines`）未於平面視圖／樣板中隱藏 |
+| `FC-08-COLORFILL` | `WARNING` | 平面視圖未綁定 `ColorFillScheme` |
+| `FC-08-UNTAGGED` | `WARNING` | 已放置火區在平面視圖中尚無對應 `AreaTag` |
+| `FC-08-TAG-OVERLAP` | `WARNING` | 相鄰兩 `AreaTag` 出圖紙面距離 `< 3.5 mm`，可能造成字樣遮擋 |

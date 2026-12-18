@@ -134,9 +134,16 @@ namespace FireCompartmentQA.Engine
             public string Building;
             public string ShaftGroup;
             public HashSet<string> Levels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            public List<FireAreaSnapshot> Areas = new List<FireAreaSnapshot>();
             public double CumulativeSqm;
             public List<long> ElementIds = new List<long>();
             public long SampleViewId;
+        }
+
+        private static string NaturalKey(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            return Regex.Replace(s, @"\d+", m => m.Value.PadLeft(6, '0'));
         }
 
         private sealed class MicroBucket
@@ -189,11 +196,14 @@ namespace FireCompartmentQA.Engine
             double warnRatio = rules.WarnRatio > 0 && rules.WarnRatio <= 1 ? rules.WarnRatio : 0.90;
             double cWarnThreshold = effCLimit * warnRatio;
             HighRiseRulesConfig hrCfg = rules.HighRiseRules ?? new HighRiseRulesConfig();
-            double effHighRiseLimit = rules.GetEffectiveHighRiseNonCombustibleLimitSqm();
+            double effHighRiseLimit = rules.GetEffectiveHighRiseLimitSqm(out string hrArticleClause);
             double shaftLimit = rules.VerticalShaftMaxCumulativeSqm > 0 ? rules.VerticalShaftMaxCumulativeSqm : 1500.0;
             double shaftWarnRatio = rules.VerticalShaftWarnRatio > 0 && rules.VerticalShaftWarnRatio <= 1 ? rules.VerticalShaftWarnRatio : 0.90;
             double shaftWarn = shaftLimit * shaftWarnRatio;
             FireDrawingStandardsConfig ds = rules.DrawingStandards ?? new FireDrawingStandardsConfig();
+            FormulaStandardsConfig formulaCfg = rules.FormulaStandards ?? new FormulaStandardsConfig();
+            int formulaDecimals = Math.Max(0, Math.Min(6, formulaCfg.Decimals));
+            string formulaUnit = string.IsNullOrWhiteSpace(formulaCfg.AreaUnitLabel) ? "m²" : formulaCfg.AreaUnitLabel;
 
             // FC-01: Foundation & Shared Params
             if (!snapshot.FireSchemeFound)
@@ -228,6 +238,7 @@ namespace FireCompartmentQA.Engine
 
             List<FireAreaSnapshot> validAreas = new List<FireAreaSnapshot>();
             List<string> validKinds = new List<string>();
+            List<AreaFormulaItem> formulaItems = new List<AreaFormulaItem>();
             Dictionary<string, FloorBucket> floorBuckets = new Dictionary<string, FloorBucket>(StringComparer.OrdinalIgnoreCase);
             Dictionary<string, List<FireAreaSnapshot>> dupNameCounter = new Dictionary<string, List<FireAreaSnapshot>>(StringComparer.OrdinalIgnoreCase);
             Dictionary<string, MicroBucket> microBuckets = new Dictionary<string, MicroBucket>(StringComparer.OrdinalIgnoreCase);
@@ -285,6 +296,20 @@ namespace FireCompartmentQA.Engine
 
                 validAreas.Add(a);
                 validKinds.Add(kind);
+
+                int? parsedFloor = ParseFloorNumber(level);
+                AreaFormulaItem fItem = FireAreaFormulaEngine.BuildAreaFormulaItem(a, kind, parsedFloor, rules);
+                formulaItems.Add(fItem);
+                if (fItem.IsDecomposed && !fItem.WithinTolerance)
+                {
+                    AddIssue(
+                        "FC-08-FORMULA-MISMATCH", "FC-08", "WARNING", "建照面積計算式對帳",
+                        building, level, fItem.Name,
+                        "面積計算式乘積 (" + fItem.FormulaAreaSqm.ToString("F2", CultureInfo.InvariantCulture) + " m²) 與模型實測面積 (" + fItem.ModelAreaSqm.ToString("F2", CultureInfo.InvariantCulture) + " m²) 誤差達 " + fItem.DeltaSqm.ToString("F3", CultureInfo.InvariantCulture) + " m²。",
+                        fItem.GeometricFormula, "誤差 <= " + formulaCfg.AreaToleranceSqm.ToString("F2", CultureInfo.InvariantCulture) + " m²",
+                        "確認區劃邊界是否為真矩形／三角形或正交折線，或微調對齊邊界。",
+                        eIds, a.ViewId);
+                }
 
                 string fKey = building + "::" + level;
                 if (!floorBuckets.TryGetValue(fKey, out FloorBucket fb))
@@ -359,12 +384,12 @@ namespace FireCompartmentQA.Engine
                     {
                         fb.HasWarning = true;
                         AddIssue(
-                            "FC-02-HIGHRISE", "FC-02", "WARNING", "建築技術規則 §79第2項 / §242",
+                            "FC-02-HIGHRISE", "FC-02", "WARNING", hrArticleClause + " / §242",
                             building, level, a.Name,
-                            level + " 為 " + hrCfg.FloorThreshold + "F 以上樓層，單區面積 " + areaSqm.ToString("F2", CultureInfo.InvariantCulture) + " m² 超過耐燃一級檢討門檻 " + effHighRiseLimit.ToString("F0", CultureInfo.InvariantCulture) + " m²。",
+                            level + " 為 " + hrCfg.FloorThreshold + "F 以上樓層，單區面積 " + areaSqm.ToString("F2", CultureInfo.InvariantCulture) + " m² 超過 " + hrArticleClause + " 門檻 " + effHighRiseLimit.ToString("F0", CultureInfo.InvariantCulture) + " m²。",
                             areaSqm.ToString("F2", CultureInfo.InvariantCulture) + " m²",
                             "<= " + effHighRiseLimit.ToString("F0", CultureInfo.InvariantCulture) + " m² (11F+)",
-                            "確認該層室內裝修材料等級（100/200/500 m²）、撒水加倍條件或高層免區劃依據。",
+                            "依 §83 確認本層用途類組（一般／H-2）、室內裝修耐燃一級範圍及自動滅火折半條件。",
                             eIds, a.ViewId);
                     }
 
@@ -376,6 +401,25 @@ namespace FireCompartmentQA.Engine
                     mb.Count++;
                     mb.TotalSqm += areaSqm;
                     if (a.ElementId > 0) mb.ElementIds.Add(a.ElementId);
+
+                    string cHay = (a.Name ?? "") + " " + (a.Comments ?? "");
+                    string hitKitchen = FirstHit(cHay, rules.KitchenKeywords);
+                    if (!string.IsNullOrEmpty(hitKitchen))
+                    {
+                        bool mixedWithNonKitchen = ContainsAny(cHay, new[] { "大廳", "商場", "餐廳", "辦公", "走廊", "座位", "一般", "販賣", "飲食" });
+                        if (areaSqm > 200.0 || (areaSqm > 100.0 && mixedWithNonKitchen))
+                        {
+                            fb.HasWarning = true;
+                            AddIssue(
+                                "FC-04-KITCHEN", "FC-04", "WARNING", "建築技術規則 §86第2款",
+                                building, level, a.Name,
+                                "C 類區劃（" + areaSqm.ToString("F2", CultureInfo.InvariantCulture) + " m²）含商業／餐飲廚房關鍵字「" + hitKitchen + "」，且疑似未與用餐區或鄰接空間獨立分隔。",
+                                areaSqm.ToString("F2", CultureInfo.InvariantCulture) + " m²",
+                                "§86 廚房應獨立 1hr 區劃",
+                                "依建技規 §86 第 2 款，B-3 組廚房須以具 1 小時防火時效牆壁及防火門窗獨立區劃，並採耐燃一級材料裝修。",
+                                eIds, a.ViewId);
+                        }
+                    }
 
                     double fireLoadThresh = ds.HighFireLoadContainerThresholdSqm > 0 ? ds.HighFireLoadContainerThresholdSqm : 300.0;
                     if (areaSqm > fireLoadThresh)
@@ -521,6 +565,7 @@ namespace FireCompartmentQA.Engine
                     shaftBuckets[key] = sb;
                 }
                 sb.Levels.Add(level);
+                sb.Areas.Add(a);
                 sb.CumulativeSqm += a.AreaSqm;
                 if (a.ElementId > 0) sb.ElementIds.Add(a.ElementId);
             }
@@ -537,6 +582,28 @@ namespace FireCompartmentQA.Engine
                 int levelCount = orderedLevels.Count;
                 bool isIso = rules.FlagSingleFloorIsolatedShaft && levelCount == 1;
                 string status = "PASS";
+
+                List<FireAreaSnapshot> orderedAreas = sb.Areas
+                    .OrderBy(x => FloorSortRank(x.Level, ParseFloorNumber(x.Level)))
+                    .ThenBy(x => NaturalKey(x.Name), StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                List<string> descList = orderedAreas
+                    .Select(x => (x.Comments ?? "").Trim())
+                    .Where(c => !string.IsNullOrEmpty(c))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                string spaceDesc = descList.Count > 0 ? string.Join(" / ", descList.Take(3)) : "";
+
+                FireAreaFormulaEngine.BuildShaftFormulas(
+                    sb.ShaftGroup,
+                    spaceDesc,
+                    orderedAreas,
+                    sb.CumulativeSqm,
+                    shaftLimit,
+                    formulaDecimals,
+                    formulaUnit,
+                    out string compactFormula,
+                    out string detailedFormula);
 
                 if (sb.CumulativeSqm >= shaftLimit)
                 {
@@ -587,6 +654,9 @@ namespace FireCompartmentQA.Engine
                     UtilizationPct = Math.Round((sb.CumulativeSqm / shaftLimit) * 100.0, 1),
                     IsIsolatedSingleFloor = isIso,
                     Status = status,
+                    SpaceDescription = spaceDesc,
+                    CompactFormula = compactFormula,
+                    DetailedFormula = detailedFormula,
                     ElementIds = sb.ElementIds,
                     SampleViewId = sb.SampleViewId
                 });
@@ -657,17 +727,32 @@ namespace FireCompartmentQA.Engine
                 }
             }
 
-            // FC-07: Fire Door Ratings
-            if (snapshot.RunDoorCheck && rules.FireDoorCheck != null && rules.FireDoorCheck.Enabled && snapshot.FireDoorsMissingRating != null && snapshot.FireDoorsMissingRating.Count > 0)
+            // FC-07: Fire Door Ratings & Smoke Performance
+            if (snapshot.RunDoorCheck && rules.FireDoorCheck != null && rules.FireDoorCheck.Enabled)
             {
-                int cnt = snapshot.FireDoorsMissingRating.Count;
-                AddIssue(
-                    "FC-07-DOOR-RATING", "FC-07", "WARNING", "建築技術規則 §76",
-                    "-", "-", "防火門窗共 " + cnt + " 樘",
-                    "偵測到 " + cnt + " 樘類型名稱含防火／60A／60B／遮煙字樣之門窗，其「Fire Rating」參數空白。",
-                    cnt + " 樘缺值", "Fire Rating 必填",
-                    "補齊門窗類型之防火時效參數（如 F60A / F60B）。",
-                    snapshot.FireDoorsMissingRating.Take(30));
+                if (snapshot.FireDoorsMissingRating != null && snapshot.FireDoorsMissingRating.Count > 0)
+                {
+                    int cnt = snapshot.FireDoorsMissingRating.Count;
+                    AddIssue(
+                        "FC-07-DOOR-RATING", "FC-07", "WARNING", "建築技術規則 §76",
+                        "-", "-", "防火門窗共 " + cnt + " 樘",
+                        "偵測到 " + cnt + " 樘類型名稱含防火／60A／60B／遮煙字樣之門窗，其「Fire Rating」參數空白。",
+                        cnt + " 樘缺值", "Fire Rating 必填",
+                        "補齊門窗類型之防火時效參數（如 F60A / F60B）。",
+                        snapshot.FireDoorsMissingRating.Take(30));
+                }
+
+                if (rules.FireDoorCheck.SmokeCheckEnabled && snapshot.SmokeDoorsMissingMarking != null && snapshot.SmokeDoorsMissingMarking.Count > 0)
+                {
+                    int cnt = snapshot.SmokeDoorsMissingMarking.Count;
+                    AddIssue(
+                        "FC-07-SMOKE-DOOR", "FC-07", "WARNING", "建築技術規則 §79-2 / §242",
+                        "-", "-", "豎道／梯間門共 " + cnt + " 樘",
+                        "偵測到 " + cnt + " 樘位於昇降機／安全梯／排煙室／管道間之門或維修門，類型名稱與 Fire Rating 均未明確標示「遮煙」或 F60A/F60B。",
+                        cnt + " 樘未標遮煙", "應具 1hr 防火＋遮煙性能",
+                        "依 §79-2 及 §242 規定，安全梯門、昇降機道出入口及管道間維修門應明確標註 1 小時防火時效及遮煙性能。",
+                        snapshot.SmokeDoorsMissingMarking.Take(30));
+                }
             }
 
             // FC-08: Drawing Standards, TextNote, ColorFill, Tags, Legend
@@ -711,6 +796,25 @@ namespace FireCompartmentQA.Engine
                         "模型尚未建立名稱含「防火區劃」之純 Revit 圖例（Legend）視圖。",
                         "0 個 Legend", "1 個純 Legend 視圖",
                         "建立含 3 類 2:1 矩形色塊之 Legend 視圖，勿以裁切平面視圖替代。");
+                }
+
+                if (formulaCfg.RequireFormulaNoteInViews && validAreas.Count > 0)
+                {
+                    bool hasFormulaText = (snapshot.TextNotes ?? new List<FireTextNoteSnapshot>()).Any(tn =>
+                    {
+                        string t = tn.Text ?? "";
+                        return t.IndexOf("計算式", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                               (t.IndexOf("防火區劃", StringComparison.OrdinalIgnoreCase) >= 0 && t.IndexOf("=", StringComparison.Ordinal) >= 0);
+                    });
+                    if (!hasFormulaText && !snapshot.HasRegulationFormulaLegendView)
+                    {
+                        AddIssue(
+                            "FC-08-NO-FORMULA", "FC-08", "INFO", "建照面積計算式完整度",
+                            "-", "-", "防火區劃計算式與法規檢討",
+                            "目前防火區劃視圖與圖例尚未放置「各層面積計算式」及「法規／垂直豎道檢討說明」。",
+                            "0 處算式", "每層平面＋總檢討視圖",
+                            "建議透過「防火區劃 底盤建置」精靈一鍵自動產生各層計算式與法規檢討總表。");
+                    }
                 }
 
                 foreach (FireAreaPlanViewSnapshot vp in (snapshot.AreaPlanViews ?? new List<FireAreaPlanViewSnapshot>()))
@@ -769,30 +873,60 @@ namespace FireCompartmentQA.Engine
                 }
             }
 
+            formulaItems = formulaItems
+                .OrderBy(fi => fi.Building, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(fi => FloorSortRank(fi.Level, ParseFloorNumber(fi.Level)))
+                .ThenBy(fi => fi.ClassCode == "A" ? 0 : (fi.ClassCode == "C" ? 1 : (fi.ClassCode == "B" ? 2 : 3)))
+                .ThenBy(fi => NaturalKey(fi.Name), StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            string numFmt = "N" + formulaDecimals.ToString(CultureInfo.InvariantCulture);
             List<FloorSummaryRow> floorSummaries = floorBuckets.Values
                 .OrderBy(fb => fb.Building, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(fb => FloorSortRank(fb.Level, fb.FloorNumber))
                 .ThenBy(fb => fb.Level, StringComparer.OrdinalIgnoreCase)
-                .Select(fb => new FloorSummaryRow
+                .Select(fb =>
                 {
-                    Building = fb.Building,
-                    Level = fb.Level,
-                    FloorNumber = fb.FloorNumber,
-                    CCount = fb.CCount,
-                    CAreaSqm = Math.Round(fb.CAreaSqm, 2),
-                    CMaxAreaSqm = Math.Round(fb.CMaxAreaSqm, 2),
-                    ACount = fb.ACount,
-                    AAreaSqm = Math.Round(fb.AAreaSqm, 2),
-                    BCount = fb.BCount,
-                    BAreaSqm = Math.Round(fb.BAreaSqm, 2),
-                    TotalAreaSqm = Math.Round(fb.TotalAreaSqm, 2),
-                    Status = fb.HasBlocker ? "BLOCKER" : (fb.HasWarning ? "WARNING" : "PASS")
+                    double aR = FireAreaFormulaEngine.RoundHalfUp(fb.AAreaSqm, formulaDecimals);
+                    double cR = FireAreaFormulaEngine.RoundHalfUp(fb.CAreaSqm, formulaDecimals);
+                    double bR = FireAreaFormulaEngine.RoundHalfUp(fb.BAreaSqm, formulaDecimals);
+                    double tR = FireAreaFormulaEngine.RoundHalfUp(fb.TotalAreaSqm, formulaDecimals);
+                    string calcFormula = "A(" + aR.ToString(numFmt, CultureInfo.InvariantCulture) + ") + C(" +
+                                         cR.ToString(numFmt, CultureInfo.InvariantCulture) + ") + B(" +
+                                         bR.ToString(numFmt, CultureInfo.InvariantCulture) + ") = " +
+                                         tR.ToString(numFmt, CultureInfo.InvariantCulture) + " " + formulaUnit;
+                    List<AreaFormulaItem> flItems = formulaItems
+                        .Where(x => string.Equals(x.Building, fb.Building, StringComparison.OrdinalIgnoreCase) &&
+                                    string.Equals(x.Level, fb.Level, StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+                    string areaList = string.Join(" + ", flItems.Select(x => x.Name + "(" + x.ModelAreaSqm.ToString("F" + formulaDecimals, CultureInfo.InvariantCulture) + ")"));
+                    if (!string.IsNullOrEmpty(areaList))
+                    {
+                        areaList += " = " + tR.ToString(numFmt, CultureInfo.InvariantCulture) + " " + formulaUnit;
+                    }
+                    return new FloorSummaryRow
+                    {
+                        Building = fb.Building,
+                        Level = fb.Level,
+                        FloorNumber = fb.FloorNumber,
+                        CCount = fb.CCount,
+                        CAreaSqm = Math.Round(fb.CAreaSqm, 2),
+                        CMaxAreaSqm = Math.Round(fb.CMaxAreaSqm, 2),
+                        ACount = fb.ACount,
+                        AAreaSqm = Math.Round(fb.AAreaSqm, 2),
+                        BCount = fb.BCount,
+                        BAreaSqm = Math.Round(fb.BAreaSqm, 2),
+                        TotalAreaSqm = Math.Round(fb.TotalAreaSqm, 2),
+                        Status = fb.HasBlocker ? "BLOCKER" : (fb.HasWarning ? "WARNING" : "PASS"),
+                        CalculationFormula = calcFormula,
+                        AreaListFormula = areaList
+                    };
                 })
                 .ToList();
 
             shaftSummaries = shaftSummaries
                 .OrderBy(s => s.Building, StringComparer.OrdinalIgnoreCase)
-                .ThenByDescending(s => s.CumulativeAreaSqm)
+                .ThenBy(s => NaturalKey(s.ShaftGroup), StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
             issues = issues
@@ -804,7 +938,7 @@ namespace FireCompartmentQA.Engine
             sw.Stop();
             long elapsed = elapsedMsOverride >= 0 ? elapsedMsOverride : sw.ElapsedMilliseconds;
 
-            return new FireAuditResult
+            FireAuditResult auditRes = new FireAuditResult
             {
                 Meta = new FireAuditMeta
                 {
@@ -826,13 +960,19 @@ namespace FireCompartmentQA.Engine
                     BlockerCount = issues.Count(i => i.Severity == "BLOCKER"),
                     WarningCount = issues.Count(i => i.Severity == "WARNING"),
                     InfoCount = issues.Count(i => i.Severity == "INFO"),
-                    FireDoorCheckedCount = snapshot.TotalFireDoorCount
+                    FireDoorCheckedCount = snapshot.TotalFireDoorCount,
+                    FormulaTotalCount = formulaItems.Count,
+                    FormulaDecomposedCount = formulaItems.Count(f => f.IsDecomposed),
+                    FormulaMismatchCount = formulaItems.Count(f => f.IsDecomposed && !f.WithinTolerance)
                 },
                 Issues = issues,
                 FloorSummaries = floorSummaries,
                 ShaftSummaries = shaftSummaries,
-                Reconciliations = reconciliations
+                Reconciliations = reconciliations,
+                FormulaItems = formulaItems
             };
+            auditRes.PermitFormulaReportText = FireAreaFormulaEngine.BuildFullPermitClipboardReport(auditRes, rules);
+            return auditRes;
         }
     }
 }

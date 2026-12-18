@@ -292,8 +292,13 @@
               <DataGridTextColumn Header="C 類最大單區 (m²)" Binding="{Binding CMaxAreaSqm, StringFormat=N2}" Width="145"/>
               <DataGridTextColumn Header="A 類區數 / 面積 (m²)" Binding="{Binding ADisplay}" Width="180"/>
               <DataGridTextColumn Header="B 類區數 / 面積 (m²)" Binding="{Binding BDisplay}" Width="180"/>
-              <DataGridTextColumn Header="本層合計 (m²)" Binding="{Binding TotalAreaSqm, StringFormat=N2}" Width="135"/>
-              <DataGridTemplateColumn Header="狀態" Width="100" SortMemberPath="Status">
+              <DataGridTextColumn Header="本層合計 (m²)" Binding="{Binding TotalAreaSqm, StringFormat=N2}" Width="115"/>
+              <DataGridTextColumn Header="本層面積計算式" Binding="{Binding CalculationFormula}" Width="*">
+                <DataGridTextColumn.ElementStyle>
+                  <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
+                </DataGridTextColumn.ElementStyle>
+              </DataGridTextColumn>
+              <DataGridTemplateColumn Header="狀態" Width="90" SortMemberPath="Status">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>
                     <Border Style="{StaticResource RowStatusBadgeStyle}">
@@ -318,19 +323,29 @@
                      Foreground="#475569" FontSize="12" Margin="0,0,0,8"/>
           <DataGrid x:Name="GridShafts" Grid.Row="1" MouseDoubleClick="GridShafts_MouseDoubleClick">
             <DataGrid.Columns>
-              <DataGridTextColumn Header="棟別" Binding="{Binding Building}" Width="110"/>
-              <DataGridTextColumn Header="豎道群組編號" Binding="{Binding ShaftGroup}" Width="130"/>
-              <DataGridTextColumn Header="貫穿層數" Binding="{Binding LevelCount}" Width="85"/>
-              <DataGridTextColumn Header="涵蓋樓層" Binding="{Binding LevelsText}" Width="240">
+              <DataGridTextColumn Header="棟別" Binding="{Binding Building}" Width="90"/>
+              <DataGridTextColumn Header="豎道群組" Binding="{Binding ShaftGroup}" Width="95"/>
+              <DataGridTextColumn Header="空間說明" Binding="{Binding SpaceDescription}" Width="145">
                 <DataGridTextColumn.ElementStyle>
                   <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
                 </DataGridTextColumn.ElementStyle>
               </DataGridTextColumn>
-              <DataGridTextColumn Header="累計面積 (m²)" Binding="{Binding CumulativeAreaSqm, StringFormat=N2}" Width="125"/>
-              <DataGridTextColumn Header="法規上限 (m²)" Binding="{Binding LimitSqm, StringFormat=N0}" Width="115"/>
-              <DataGridTextColumn Header="使用率 (%)" Binding="{Binding UtilizationPct, StringFormat=N1}" Width="95"/>
-              <DataGridTextColumn Header="單層孤立誤植" Binding="{Binding IsolatedDisplay}" Width="105"/>
-              <DataGridTemplateColumn Header="狀態" Width="100" SortMemberPath="Status">
+              <DataGridTextColumn Header="層數" Binding="{Binding LevelCount}" Width="55"/>
+              <DataGridTextColumn Header="涵蓋樓層" Binding="{Binding LevelsText}" Width="150">
+                <DataGridTextColumn.ElementStyle>
+                  <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
+                </DataGridTextColumn.ElementStyle>
+              </DataGridTextColumn>
+              <DataGridTextColumn Header="累計面積 (m²)" Binding="{Binding CumulativeAreaSqm, StringFormat=N2}" Width="105"/>
+              <DataGridTextColumn Header="上限 (m²)" Binding="{Binding LimitSqm, StringFormat=N0}" Width="80"/>
+              <DataGridTextColumn Header="使用率 (%)" Binding="{Binding UtilizationPct, StringFormat=N1}" Width="78"/>
+              <DataGridTextColumn Header="單層孤立" Binding="{Binding IsolatedDisplay}" Width="80"/>
+              <DataGridTextColumn Header="跨層展開計算式 (§79-2)" Binding="{Binding DetailedFormula}" Width="*">
+                <DataGridTextColumn.ElementStyle>
+                  <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
+                </DataGridTextColumn.ElementStyle>
+              </DataGridTextColumn>
+              <DataGridTemplateColumn Header="狀態" Width="88" SortMemberPath="Status">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>
                     <Border Style="{StaticResource RowStatusBadgeStyle}">
@@ -364,6 +379,77 @@
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
               <DataGridTextColumn Header="說明" Binding="{Binding Notes}" Width="*"/>
+            </DataGrid.Columns>
+          </DataGrid>
+        </Grid>
+      </TabItem>
+
+      <!-- Tab 5: Permit Calculation Formulas -->
+      <TabItem Header="建照面積計算式 (詳列算式)">
+        <Grid Margin="10">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+          <Grid Grid.Row="0" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+              <TextBox x:Name="TxtFormulaSearch" Width="220" Height="28" VerticalContentAlignment="Center" Padding="6,0"
+                       TextChanged="FormulaFilterChanged" ToolTip="搜尋區劃編碼、空間用途、形狀或計算式..." Margin="0,0,8,0"/>
+              <ComboBox x:Name="CboFormulaFloorFilter" Width="130" Height="28" SelectionChanged="FormulaFilterChanged" Margin="0,0,8,0"/>
+              <ComboBox x:Name="CboFormulaClassFilter" Width="115" Height="28" SelectionChanged="FormulaFilterChanged" Margin="0,0,10,0">
+                <ComboBoxItem Content="全部類型" Tag="" IsSelected="True"/>
+                <ComboBoxItem Content="C 類 (一般)" Tag="C"/>
+                <ComboBoxItem Content="A 類 (大空間)" Tag="A"/>
+                <ComboBoxItem Content="B 類 (豎道)" Tag="B"/>
+              </ComboBox>
+              <TextBlock x:Name="TxtFormulaCount" Text="顯示 0 筆" VerticalAlignment="Center" Foreground="#64748B" FontSize="12"/>
+            </WrapPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+              <Button x:Name="BtnLocateFormula" Content="🔍 定位元件" Click="BtnLocateFormula_Click"
+                      Background="#1E293B" Foreground="White" Padding="11,5" BorderThickness="0" Cursor="Hand" Margin="0,0,6,0"/>
+              <Button x:Name="BtnCopyFullFormula" Content="📋 複製全案建照計算式" Click="BtnCopyFullFormula_Click"
+                      Background="#0284C7" Foreground="White" FontWeight="SemiBold" Padding="12,5" BorderThickness="0" Cursor="Hand"/>
+            </StackPanel>
+          </Grid>
+
+          <DataGrid x:Name="GridFormulas" Grid.Row="1" MouseDoubleClick="GridFormulas_MouseDoubleClick">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="棟別" Binding="{Binding Building}" Width="75"/>
+              <DataGridTextColumn Header="樓層" Binding="{Binding Level}" Width="68"/>
+              <DataGridTextColumn Header="區劃編碼" Binding="{Binding Name}" Width="88"/>
+              <DataGridTextColumn Header="類" Binding="{Binding ClassCode}" Width="38"/>
+              <DataGridTextColumn Header="空間用途" Binding="{Binding Comments}" Width="130">
+                <DataGridTextColumn.ElementStyle>
+                  <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
+                </DataGridTextColumn.ElementStyle>
+              </DataGridTextColumn>
+              <DataGridTextColumn Header="形狀" Binding="{Binding ShapeType}" Width="92"/>
+              <DataGridTextColumn Header="幾何詳列計算式 (m)" Binding="{Binding GeometricFormula}" Width="240">
+                <DataGridTextColumn.ElementStyle>
+                  <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
+                </DataGridTextColumn.ElementStyle>
+              </DataGridTextColumn>
+              <DataGridTextColumn Header="算式面積" Binding="{Binding FormulaAreaSqm, StringFormat=N2}" Width="76"/>
+              <DataGridTextColumn Header="實測面積" Binding="{Binding ModelAreaSqm, StringFormat=N2}" Width="76"/>
+              <DataGridTextColumn Header="差值" Binding="{Binding DeltaSqm, StringFormat=N3}" Width="58"/>
+              <DataGridTextColumn Header="法規檢討計算式 (§79/§83/§79-1/§79-2)" Binding="{Binding RegulatoryFormula}" Width="*">
+                <DataGridTextColumn.ElementStyle>
+                  <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
+                </DataGridTextColumn.ElementStyle>
+              </DataGridTextColumn>
+              <DataGridTemplateColumn Header="狀態" Width="82" SortMemberPath="Status">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <Border Style="{StaticResource RowStatusBadgeStyle}">
+                      <TextBlock Text="{Binding Status}" Style="{StaticResource RowStatusTextStyle}"/>
+                    </Border>
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
             </DataGrid.Columns>
           </DataGrid>
         </Grid>

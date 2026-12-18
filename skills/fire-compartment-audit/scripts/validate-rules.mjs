@@ -103,6 +103,22 @@ function validateFireCompartmentProfile(obj) {
     assertPositiveNumber(errors, 'highRiseRules.limitUnfinishedSqm', obj.highRiseRules.limitUnfinishedSqm);
     assertPositiveNumber(errors, 'highRiseRules.limitFlameRetardantSqm', obj.highRiseRules.limitFlameRetardantSqm);
     assertPositiveNumber(errors, 'highRiseRules.limitNonCombustibleSqm', obj.highRiseRules.limitNonCombustibleSqm);
+    if (obj.highRiseRules.occupancyGroup !== undefined && !['general', 'H-2'].includes(obj.highRiseRules.occupancyGroup)) {
+      errors.push(`highRiseRules.occupancyGroup 必須為 "general" 或 "H-2"（目前為 ${JSON.stringify(obj.highRiseRules.occupancyGroup)}）`);
+    }
+    if (obj.highRiseRules.finishGrade !== undefined && !['general', 'nonCombustibleAbove120cm', 'nonCombustibleAll'].includes(obj.highRiseRules.finishGrade)) {
+      errors.push(`highRiseRules.finishGrade 必須為 "general"、"nonCombustibleAbove120cm" 或 "nonCombustibleAll"（目前為 ${JSON.stringify(obj.highRiseRules.finishGrade)}）`);
+    }
+    if (obj.highRiseRules.limitH2UnfinishedSqm !== undefined) {
+      assertPositiveNumber(errors, 'highRiseRules.limitH2UnfinishedSqm', obj.highRiseRules.limitH2UnfinishedSqm);
+    }
+    if (obj.highRiseRules.limitH2FlameRetardantSqm !== undefined) {
+      assertPositiveNumber(errors, 'highRiseRules.limitH2FlameRetardantSqm', obj.highRiseRules.limitH2FlameRetardantSqm);
+    }
+  }
+
+  if (obj.kitchenKeywords !== undefined) {
+    assertNonEmptyStringArray(errors, 'kitchenKeywords', obj.kitchenKeywords);
   }
 
   if (obj.reconciliation) {
@@ -134,6 +150,12 @@ function validateFireCompartmentProfile(obj) {
   if (obj.fireDoorCheck) {
     assertRegexField(errors, 'fireDoorCheck.fireNamePattern', obj.fireDoorCheck.fireNamePattern, true);
     assertRegexField(errors, 'fireDoorCheck.validRatingPattern', obj.fireDoorCheck.validRatingPattern, true);
+    if (obj.fireDoorCheck.smokeLocationPattern !== undefined) {
+      assertRegexField(errors, 'fireDoorCheck.smokeLocationPattern', obj.fireDoorCheck.smokeLocationPattern, false);
+    }
+    if (obj.fireDoorCheck.smokeRatingPattern !== undefined) {
+      assertRegexField(errors, 'fireDoorCheck.smokeRatingPattern', obj.fireDoorCheck.smokeRatingPattern, false);
+    }
   }
 
   if (obj.drawingStandards) {
@@ -147,6 +169,22 @@ function validateFireCompartmentProfile(obj) {
     if (Array.isArray(obj.drawingStandards.expectedLegendNamePatterns)) {
       obj.drawingStandards.expectedLegendNamePatterns.forEach((p, idx) =>
         assertRegexField(errors, `drawingStandards.expectedLegendNamePatterns[${idx}]`, p, true));
+    }
+  }
+
+  if (obj.formulaStandards) {
+    const fsCfg = obj.formulaStandards;
+    if (fsCfg.decimals !== undefined && (!Number.isInteger(fsCfg.decimals) || fsCfg.decimals < 0 || fsCfg.decimals > 6)) {
+      errors.push(`formulaStandards.decimals 必須為 0~6 整數（目前為 ${JSON.stringify(fsCfg.decimals)}）`);
+    }
+    if (fsCfg.angleToleranceDeg !== undefined) {
+      assertPositiveNumber(errors, 'formulaStandards.angleToleranceDeg', fsCfg.angleToleranceDeg);
+    }
+    if (fsCfg.areaToleranceSqm !== undefined) {
+      assertPositiveNumber(errors, 'formulaStandards.areaToleranceSqm', fsCfg.areaToleranceSqm);
+    }
+    if (fsCfg.defaultFormulaStyle !== undefined && !['permit_detailed', 'a008_compact'].includes(fsCfg.defaultFormulaStyle)) {
+      errors.push(`formulaStandards.defaultFormulaStyle 必須為 "permit_detailed" 或 "a008_compact"（目前為 ${JSON.stringify(fsCfg.defaultFormulaStyle)}）`);
     }
   }
 

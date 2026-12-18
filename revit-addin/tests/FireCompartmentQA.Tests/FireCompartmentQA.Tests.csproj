@@ -15,6 +15,7 @@
   <ItemGroup>
     <Compile Include="..\..\src\Models\FireCompartmentRules.cs" Link="Models\FireCompartmentRules.cs" />
     <Compile Include="..\..\src\Models\FireCompartmentResult.cs" Link="Models\FireCompartmentResult.cs" />
+    <Compile Include="..\..\src\Engine\FireAreaFormulaEngine.cs" Link="Engine\FireAreaFormulaEngine.cs" />
     <Compile Include="..\..\src\Engine\FireRuleEvaluator.cs" Link="Engine\FireRuleEvaluator.cs" />
     <Compile Include="..\..\src\Engine\FireHtmlExporter.cs" Link="Engine\FireHtmlExporter.cs" />
     <Compile Include="..\..\src\Engine\FireXlsxExporter.cs" Link="Engine\FireXlsxExporter.cs" />
