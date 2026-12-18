@@ -1,0 +1,103 @@
+<Window x:Class="FireCompartmentQA.UI.SetupWizardWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="防火區劃標準底盤建置精靈（獨立確認寫入）"
+        Width="740" Height="640"
+        MinWidth="660" MinHeight="560"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResize"
+        Background="#F8FAFC"
+        FontFamily="Microsoft JhengHei, Segoe UI">
+  <Grid Margin="18">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <!-- Header -->
+    <Border Grid.Row="0" Background="#1E293B" CornerRadius="10" Padding="16,12" Margin="0,0,0,12">
+      <StackPanel>
+        <TextBlock Text="防火區劃標準底盤建置精靈（FireCompartment Setup）" Foreground="White" FontSize="16" FontWeight="Bold"/>
+        <TextBlock x:Name="TxtModelName" Text="模型：-" Foreground="#CBD5E1" FontSize="12" Margin="0,4,0,0"/>
+      </StackPanel>
+    </Border>
+
+    <!-- Preflight Status -->
+    <Border Grid.Row="1" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,12">
+      <StackPanel>
+        <TextBlock Text="一、目前模型唯讀預檢結果" FontWeight="Bold" FontSize="13" Foreground="#0F172A" Margin="0,0,0,8"/>
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="220"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="24"/>
+            <RowDefinition Height="24"/>
+            <RowDefinition Height="24"/>
+            <RowDefinition Height="24"/>
+            <RowDefinition Height="24"/>
+          </Grid.RowDefinitions>
+          <TextBlock Grid.Row="0" Grid.Column="0" Text="1. 防火區劃 AreaScheme：" Foreground="#475569" VerticalAlignment="Center"/>
+          <TextBlock x:Name="TxtSchemeStatus" Grid.Row="0" Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center"/>
+
+          <TextBlock Grid.Row="1" Grid.Column="0" Text="2. 三項標準共用參數綁定：" Foreground="#475569" VerticalAlignment="Center"/>
+          <TextBlock x:Name="TxtParamStatus" Grid.Row="1" Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center"/>
+
+          <TextBlock Grid.Row="2" Grid.Column="0" Text="3. 四層排序面積明細表：" Foreground="#475569" VerticalAlignment="Center"/>
+          <TextBlock x:Name="TxtScheduleStatus" Grid.Row="2" Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center"/>
+
+          <TextBlock Grid.Row="3" Grid.Column="0" Text="4. 三類標準 ColorFill 配色：" Foreground="#475569" VerticalAlignment="Center"/>
+          <TextBlock x:Name="TxtColorStatus" Grid.Row="3" Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center"/>
+
+          <TextBlock Grid.Row="4" Grid.Column="0" Text="5. 共用參數定義檔路徑：" Foreground="#475569" VerticalAlignment="Center"/>
+          <TextBlock x:Name="TxtSharedFileStatus" Grid.Row="4" Grid.Column="1" FontSize="11" Foreground="#334155" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        </Grid>
+
+        <Border x:Name="BoxMissingSchemeHint" Visibility="Collapsed" Background="#FEF3C7" BorderBrush="#F59E0B" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,8,0,0">
+          <TextBlock TextWrapping="Wrap" Foreground="#92400E" FontSize="12"
+                     Text="提醒：因 Revit API 規範無法由程式從零建立全新 AreaScheme，若模型尚未有「防火區劃面積」方案，請先至 Revit 功能區【建築 → 房間與面積 ▼ → 面積與體積計算 → 面積配置】新增「防火區劃面積」，再回來建立明細表與配色方案（共用參數可先行綁定）。"/>
+        </Border>
+      </StackPanel>
+    </Border>
+
+    <!-- Options -->
+    <Border Grid.Row="2" Background="White" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,12">
+      <StackPanel>
+        <TextBlock Text="二、勾選欲寫入之標準底盤項目（將於單一 Transaction 內完成）" FontWeight="Bold" FontSize="13" Foreground="#0F172A" Margin="0,0,0,8"/>
+        <CheckBox x:Name="ChkBindParams" IsChecked="True" Margin="0,0,0,6"
+                  Content="綁定 3 項標準共用參數至 Areas（防火區劃類型、防火區劃棟別、豎道群組編號）"/>
+        <CheckBox x:Name="ChkCreateSchedule" IsChecked="True" Margin="0,0,0,6"
+                  Content="建立 4 層排序標準面積明細表「防火區劃面積明細表」（棟別 → 樓層 → 類型 → 名稱）"/>
+        <CheckBox x:Name="ChkConfigureColor" IsChecked="True" Margin="0,0,0,6"
+                  Content="建立／設定標準 3 類填滿配色「防火區劃標準配色」（C: 鋼 150 / A: 對角交叉 3mm 180 / B: 單色 160）"/>
+        <CheckBox x:Name="ChkApplyViews" IsChecked="True" Margin="20,0,0,0"
+                  Content="同時將「防火區劃標準配色」套用至既有之防火區劃平面視圖（若視圖樣板未鎖定）"/>
+      </StackPanel>
+    </Border>
+
+    <!-- Label -->
+    <TextBlock Grid.Row="3" Text="三、執行日誌" FontWeight="Bold" FontSize="13" Foreground="#0F172A" Margin="0,0,0,6"/>
+
+    <!-- Log output -->
+    <TextBox Grid.Row="4" x:Name="TxtLogs" IsReadOnly="True" AcceptsReturn="True"
+             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+             FontFamily="Consolas, Microsoft JhengHei" FontSize="12" Padding="8"
+             BorderBrush="#CBD5E1" Background="White"/>
+
+    <!-- Footer Buttons -->
+    <DockPanel Grid.Row="5" Margin="0,12,0,0">
+      <TextBlock Text="注意：此作業將修改目前 Revit 模型，可透過 Ctrl+Z (Undo) 復原。" VerticalAlignment="Center" Foreground="#64748B" FontSize="11"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" DockPanel.Dock="Right">
+        <Button Content="關閉" Click="BtnClose_Click" Width="90" Height="34" Margin="0,0,8,0"
+                Background="#E2E8F0" Foreground="#0F172A" BorderThickness="0" Cursor="Hand"/>
+        <Button x:Name="BtnExecuteSetup" Content="✓ 確認並執行底盤建置" Click="BtnExecuteSetup_Click"
+                Padding="16,0" Height="34" Background="#0284C7" Foreground="White" FontWeight="Bold" BorderThickness="0" Cursor="Hand"/>
+      </StackPanel>
+    </DockPanel>
+  </Grid>
+</Window>

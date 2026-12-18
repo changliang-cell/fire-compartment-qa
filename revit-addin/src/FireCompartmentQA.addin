@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>Fire Compartment QA</Name>
+    <Assembly>FireCompartmentQA\FireCompartmentQA.dll</Assembly>
+    <FullClassName>FireCompartmentQA.App</FullClassName>
+    <AddInId>8C4F2A19-7E31-4B6D-9A55-2F1E6D4C8B07</AddInId>
+    <VendorId>FireCompartmentQA</VendorId>
+    <VendorDescription>Standalone Taiwan Building Code Fire Compartmentation QA and Setup Plugin for Revit 2024-2026</VendorDescription>
+  </AddIn>
+</RevitAddIns>

@@ -1,0 +1,93 @@
+{
+  "schemaType": "fire-compartment-qa",
+  "schemaVersion": "1.0",
+  "profileName": "台灣《建築技術規則》§79 自動撒水加倍基準（3,000 m²）",
+  "description": "適用依法全面設置自動撒水設備建築：C 類一般區劃放寬至 ≤ 3,000 m²（90% = 2,700 m² 預警）、11F+ 耐燃一級 1,000 m²、B 類垂直豎道跨層累計仍 < 1,500 m²。",
+  "areaSchemeNamePatterns": [
+    "防火區劃面積",
+    "防火區劃",
+    "(?i)fire.?compartment"
+  ],
+  "referenceAreaSchemePatterns": [
+    "建築樓地板面積",
+    "執照面積",
+    "總樓地板面積",
+    "容積樓地板面積",
+    "(?i)gross.?building"
+  ],
+  "parameterAliases": {
+    "compartmentType": ["防火區劃類型", "空間類型"],
+    "building": ["防火區劃棟別"],
+    "shaftGroup": ["豎道群組編號"]
+  },
+  "generalLimitSqm": 1500.0,
+  "warnRatio": 0.90,
+  "sprinklerDoublingEnabled": true,
+  "sprinklerMultiplier": 2.0,
+  "highRiseRules": {
+    "enabled": true,
+    "floorThreshold": 11,
+    "limitUnfinishedSqm": 100.0,
+    "limitFlameRetardantSqm": 200.0,
+    "limitNonCombustibleSqm": 500.0,
+    "sprinklerDoubling": true
+  },
+  "verticalShaftMaxCumulativeSqm": 1500.0,
+  "verticalShaftWarnRatio": 0.90,
+  "flagSingleFloorIsolatedShaft": true,
+  "reconciliation": {
+    "enabled": true,
+    "maxAreaDiffSqm": 20.0,
+    "maxAreaDiffPercent": 2.0,
+    "checkMissingFloors": true,
+    "minRefFloorAreaSqm": 10.0
+  },
+  "classDefinitions": {
+    "C": {
+      "canonicalName": "一小時防火時效",
+      "aliases": ["一小時防火時效", "1小時防火時效", "一般區劃", "C類"],
+      "namingPattern": "^[A-Za-z0-9]*C[0-9]+(_[0-9]+)?$",
+      "fillPatternNames": ["鋼", "Steel", "ANSI32"],
+      "rgb": [150, 150, 150],
+      "codeArticle": "建築技術規則建築設計施工編 §79（設自動撒水設備加倍）"
+    },
+    "A": {
+      "canonicalName": "停車空間／大空間自成區劃",
+      "aliases": ["停車空間／大空間自成區劃", "停車空間及大空間自成區劃", "停車空間及作業廠房", "大空間自成區劃", "免區劃空間", "A類"],
+      "namingPattern": "^[A-Za-z0-9]*A([0-9]+(_[0-9]+)?)?$",
+      "fillPatternNames": ["對角交叉填充線 3mm", "對角交叉填充線", "Diagonal Crosshatch 3mm"],
+      "rgb": [180, 180, 180],
+      "codeArticle": "建築技術規則建築設計施工編 §79-1"
+    },
+    "B": {
+      "canonicalName": "垂直豎道區劃",
+      "aliases": ["垂直豎道區劃", "垂直管線豎道", "豎道區劃", "垂直區劃", "B類"],
+      "namingPattern": "^[A-Za-z0-9]*B[0-9]+([_\\-][0-9]+)?$",
+      "fillPatternNames": ["<單色填滿>", "<Solid fill>", "Solid fill", "單色填滿"],
+      "rgb": [160, 160, 160],
+      "codeArticle": "建築技術規則建築設計施工編 §79-2"
+    }
+  },
+  "typeTypoAlerts": ["垂直束道", "垂直數道", "垂直樹道"],
+  "highFireLoadKeywords": ["變電", "受電", "高壓電", "發電機", "儲油", "油庫", "鍋爐", "中央廚房", "商用廚房", "垃圾", "資源回收"],
+  "largeSpaceValidKeywords": ["停車", "車道", "坡道", "廠房", "作業", "場館", "運動", "體育", "觀眾", "劇院", "集會", "大廳", "挑空", "中庭", "warehouse", "parking"],
+  "nonLargeSpaceSuspiciousKeywords": ["辦公", "客房", "住宅", "臥室", "廁所", "浴室", "茶水間", "會議室"],
+  "fireDoorCheck": {
+    "enabled": true,
+    "fireNamePattern": "(?i)(防火|60A|60B|F60|F30|遮煙|fire|smoke)",
+    "validRatingPattern": "(?i)(60|1hr|1小時|F60|30|F30|90|120|2hr)"
+  },
+  "drawingStandards": {
+    "expectedViewTemplatePatterns": ["防火區劃"],
+    "expectedLegendNamePatterns": ["防火區劃"],
+    "maxAreaNameLength": 14,
+    "tagOverlapThresholdSheetMm": 3.5,
+    "forbidUnicodeEllipsis": true,
+    "checkTextNoteAreaSync": true,
+    "textNoteSyncToleranceSqm": 5.0,
+    "checkMicroFragmentation": true,
+    "microFragmentMinCount": 6,
+    "microFragmentMaxAvgAreaSqm": 150.0,
+    "highFireLoadContainerThresholdSqm": 300.0
+  }
+}
