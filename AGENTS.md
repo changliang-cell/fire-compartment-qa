@@ -1,6 +1,6 @@
 # 跨電腦通用建築防火區劃 QA 規則（`fire-compartment-qa`）
 
-本規範為台灣建築防火區劃製圖與法規檢核（Fire Compartmentation QA/QC）之最高操作憲章，適用任何電腦、任何工作區與 AI 代理環境（Antigravity、Claude Code、Codex、Gemini CLI 或純人工審圖），並隨附獨立可編譯部署之 **Revit 2024 / 2025 / 2026 視覺化按鈕外掛（`FireCompartmentQA`）**。
+本規範為台灣建築防火區劃製圖與法規檢核（Fire Compartmentation QA/QC）之最高操作憲章，適用任何電腦、任何工作區與 AI 代理環境（Antigravity、Claude Code、Codex、Gemini CLI 或純人工審圖），並隨附獨立可編譯部署之 **Revit 2024 / 2025 / 2026 / 2027 視覺化按鈕外掛（`FireCompartmentQA`）**。
 
 ---
 
@@ -8,7 +8,7 @@
 
 | 模式 | 適用情境 | 入口與規格手冊 | 對應規則設定檔 |
 |---|---|---|---|
-| **Mode A｜Revit 原生視覺化按鈕（免 AI / 免 MCP）** | 在無網路、無 AI、無 MCP 之同事電腦開啟 Revit 2024–2026，直接點選功能區「防火區劃 QA」檢核或建置底盤 | [revit-addin/README.md](./revit-addin/README.md)<br>[02-revit-area-scheme-sop.md](./skills/fire-compartment-audit/references/02-revit-area-scheme-sop.md) | `revit-addin/dist/rules/tw-fire-strict-1500.preset.json`<br>`revit-addin/dist/rules/tw-fire-sprinkler-3000.preset.json` |
+| **Mode A｜Revit 原生視覺化按鈕（免 AI / 免 MCP）** | 在無網路、無 AI、無 MCP 之同事電腦開啟 Revit 2024–2027，直接點選功能區「防火區劃 QA」檢核或建置底盤 | [revit-addin/README.md](./revit-addin/README.md)<br>[02-revit-area-scheme-sop.md](./skills/fire-compartment-audit/references/02-revit-area-scheme-sop.md) | `revit-addin/dist/rules/tw-fire-strict-1500.preset.json`<br>`revit-addin/dist/rules/tw-fire-sprinkler-3000.preset.json` |
 | **Mode B｜AI + MCP 自動化審圖與編製** | 已連接 `revit-mcp` 與 Node.js（v18+），以 AI 讀取模型面積方案、跨表對帳或輔助編製面積邊界與明細表 | [skills/fire-compartment-audit/SKILL.md](./skills/fire-compartment-audit/SKILL.md)<br>[01-tw-building-code-fire.md](./skills/fire-compartment-audit/references/01-tw-building-code-fire.md)<br>[03-audit-checks-and-reconciliation.md](./skills/fire-compartment-audit/references/03-audit-checks-and-reconciliation.md) | `skills/fire-compartment-audit/rules/*.json` |
 | **Mode C｜無 MCP 通用人工／PDF 審圖** | 僅有 PDF 出圖、列印圖紙、Excel 明細表或 DWG 平立面 | [04-universal-manual-checklist.md](./skills/fire-compartment-audit/references/04-universal-manual-checklist.md) | 依八組標準條文檢核表執行 |
 

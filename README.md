@@ -3,7 +3,7 @@
 跨電腦可移植的台灣建築防火區劃法規與製圖 QA/QC 套件，依據 **《建築技術規則建築設計施工編》§79、§79-1、§79-2、§79-3、§76、§83–86、§242** 及標準 Revit `Area Scheme`（`防火區劃面積`）製圖規範打造。
 
 支援三種使用方式，無需修改專案即可複製到任何同事電腦使用：
-1. **Revit 2024 / 2025 / 2026 原生視覺化按鈕外掛（`FireCompartmentQA`）**：免 AI、免 MCP、免安裝 Node.js。
+1. **Revit 2024 / 2025 / 2026 / 2027 原生視覺化按鈕外掛（`FireCompartmentQA`）**：免 AI、免 MCP、免安裝 Node.js。
 2. **AI + `revit-mcp` 自動化審圖規則套件**：支援 Antigravity、Claude Code、Codex、Gemini CLI。
 3. **純離線 PDF／圖面人工審圖檢查表**。
 
@@ -12,7 +12,7 @@
 ## 快速開始（一）：同事電腦一鍵安裝 Revit 視覺化按鈕
 
 1. 解壓縮或開啟本專案資料夾，進入 `revit-addin\dist\`。
-2. 先確認已關閉執行中的 Revit，雙擊執行 **`install-revit-addin.cmd`**（支援自動偵測 **Revit 2024 / 2025 / 2026**，純 Windows Batch，不依賴 PowerShell 執行原則）。
+2. 先確認已關閉執行中的 Revit，雙擊執行 **`install-revit-addin.cmd`**（支援自動偵測 **Revit 2024 / 2025 / 2026 / 2027**，純 Windows Batch，不依賴 PowerShell 執行原則）。
 3. 重新開啟 Revit，功能區上方即會出現 **`防火區劃 QA`** 頁籤，包含兩個功能面板：
 
 | 面板名稱 | 按鈕名稱 | 模式與安全邊界 | 核心功能 |
@@ -77,7 +77,7 @@ fire-compartment-qa/
 │   └── scripts/                                # 零相依 Node.js 檢核與報表驗證腳本
 └── revit-addin/
     ├── README.md                               # 外掛安裝、自行編譯與使用說明
-    ├── src/                                    # Revit 2024 / 2025 / 2026 C# + WPF 原始碼
+    ├── src/                                    # Revit 2024 / 2025 / 2026 / 2027 C# + WPF 原始碼
     ├── tests/FireCompartmentQA.Tests/          # .NET 8 離線法規與報表單元測試
-    └── dist/                                   # 免編譯即裝即用發行包 + 2024/2025/2026 DLL + .cmd 安裝器
+    └── dist/                                   # 免編譯即裝即用發行包 + 2024/2025/2026/2027 DLL + .cmd 安裝器
 ```

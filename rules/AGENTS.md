@@ -3,7 +3,7 @@
 本精簡版規範專供專案層規則載入，完整手冊與 JSON 規則檔位於 `skills/fire-compartment-audit/`。
 
 ## 1. 模式與工具
-- **Revit 視覺化按鈕（免 AI / 免 MCP）**：編譯部署 `FireCompartmentQA` 外掛至 Revit 2024/2025/2026，開啟功能區「防火區劃 QA」頁籤。
+- **Revit 視覺化按鈕（免 AI / 免 MCP）**：編譯部署 `FireCompartmentQA` 外掛至 Revit 2024/2025/2026/2027，開啟功能區「防火區劃 QA」頁籤。
   - **面板一「法規與圖面檢核」**：純唯讀（零 Transaction），支援 `FC-01` ~ `FC-08` 檢核、雙擊定位、離線 HTML 與 5 工作表 Excel 輸出。
   - **面板二「標準底盤建置」**：獨立按鈕＋確認對話框，於單一 Transaction 綁定 3 項共用參數（GUID 對應 `templates/FireCompartment_SharedParams.txt`）、建立 4 層排序面積明細表與 3 類標準配色方案。
 - **AI + MCP 審圖**：搭配 `revit-mcp` 與 `skills/fire-compartment-audit/scripts/fire-audit-engine.mjs`。

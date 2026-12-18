@@ -1,13 +1,13 @@
-# FireCompartmentQA — Revit 2024 / 2025 / 2026 原生防火區劃視覺化按鈕外掛
+# FireCompartmentQA — Revit 2024 / 2025 / 2026 / 2027 原生防火區劃視覺化按鈕外掛
 
-免 AI、免 MCP、免安裝 Node.js！透過 `revit-addin\dist\install-revit-addin.cmd` 即可在任何同事電腦上為 Revit 2024 / 2025 / 2026 安裝獨立的功能區頁籤 **`防火區劃 QA`**。
+免 AI、免 MCP、免安裝 Node.js！透過 `revit-addin\dist\install-revit-addin.cmd` 即可在任何同事電腦上為 Revit 2024 / 2025 / 2026 / 2027 安裝獨立的功能區頁籤 **`防火區劃 QA`**。
 
 ---
 
 ## 一、快速安裝（免編譯）
 
 1. 先關閉執行中的 Autodesk Revit。
-2. 雙擊執行 **`revit-addin\dist\install-revit-addin.cmd`**（自動偵測並部署至 Revit 2024 / 2025 / 2026 的 `%APPDATA%\Autodesk\Revit\Addins\<版本>\`）。
+2. 雙擊執行 **`revit-addin\dist\install-revit-addin.cmd`**（自動偵測並部署至 Revit 2024 / 2025 / 2026 / 2027 的 `%APPDATA%\Autodesk\Revit\Addins\<版本>\`）。
 3. 重新開啟 Revit，點選上方頁籤 **`防火區劃 QA`**。
 
 ---
@@ -37,11 +37,12 @@
 
 ## 三、開發者自行編譯與離線測試
 
-需求：.NET 8 SDK（支援跨目標編譯 Revit 2024 `net48`、2025 `net8.0-windows`、2026 `net8.0-windows`）。
+需求：.NET 10 SDK（支援跨目標編譯 Revit 2024 `net48`、2025 `net8.0-windows`、2026 `net8.0-windows`、2027 `net10.0-windows`；僅編譯 2024–2026 時具備 .NET 8 SDK 即可）。
 
 ```bash
 dotnet build revit-addin/src/FireCompartmentQA.csproj -c Release.R24
 dotnet build revit-addin/src/FireCompartmentQA.csproj -c Release.R25
 dotnet build revit-addin/src/FireCompartmentQA.csproj -c Release.R26
+dotnet build revit-addin/src/FireCompartmentQA.csproj -c Release.R27
 dotnet run --project revit-addin/tests/FireCompartmentQA.Tests/FireCompartmentQA.Tests.csproj
 ```
